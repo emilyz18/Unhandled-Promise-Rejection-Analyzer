@@ -24,7 +24,7 @@ We explored several candidate analysis directions:
 - Determine which specific properties we will analyze for TypeScript
 - Design how to visually represent those properties
 
-## Check-in 2
+# Checkin 2
 
 ### Brief description of your planned program analysis (and visualisation, if applicable) ideas
 - Our static analysis identifies unhandled promise rejects, tracing their control flow to find promises that might reject without being awaited or caught.
