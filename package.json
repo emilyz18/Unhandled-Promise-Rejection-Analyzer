@@ -1,6 +1,7 @@
 {
   "name": "promise-analyzer",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "pnpm -r build",
     "dev": "pnpm --filter visualization dev"

@@ -33,7 +33,7 @@ Then open http://localhost:5173 in your browser.
 Run the analysis CLI on the test fixture:
 
 ```
-node packages/analysis/dist/index.js
+pnpm --filter analysis analyze
 ```
 
 ## Project Structure

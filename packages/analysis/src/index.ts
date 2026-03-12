@@ -1,6 +1,7 @@
 import { Project, SyntaxKind } from "ts-morph";
-import { AnalysisResult, GraphNode, GraphEdge } from "@promise-analyzer/shared";
-import * as path from "path";
+import type { AnalysisResult, GraphNode, GraphEdge } from "@promise-analyzer/shared";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export function analyzeFile(filePath: string): AnalysisResult {
   const project = new Project();
@@ -46,7 +47,10 @@ export function analyzeFile(filePath: string): AnalysisResult {
 }
 
 // CLI entry point for testing
-if (require.main === module) {
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const fixturePath = path.resolve(__dirname, "..", "src", "fixtures", "simple.ts");
   const result = analyzeFile(fixturePath);
   console.log(JSON.stringify(result, null, 2));
