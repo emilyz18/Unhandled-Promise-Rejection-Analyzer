@@ -1,0 +1,15 @@
+{
+  "name": "@promise-analyzer/analysis",
+  "version": "0.0.1",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "analyze": "node dist/index.js"
+  },
+  "dependencies": {
+    "@promise-analyzer/shared": "workspace:*",
+    "ts-morph": "^24.0.0"
+  }
+}

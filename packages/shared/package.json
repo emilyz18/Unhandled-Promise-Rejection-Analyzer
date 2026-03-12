@@ -1,0 +1,10 @@
+{
+  "name": "@promise-analyzer/shared",
+  "version": "0.0.1",
+  "private": true,
+  "main": "dist/types.js",
+  "types": "dist/types.d.ts",
+  "scripts": {
+    "build": "tsc"
+  }
+}
