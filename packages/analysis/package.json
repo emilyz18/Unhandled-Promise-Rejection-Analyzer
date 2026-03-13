@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit",
-    "analyze": "tsx src/index.ts"
+    "analyze": "node src/index.ts"
   },
   "dependencies": {
     "ts-morph": "^24.0.0"

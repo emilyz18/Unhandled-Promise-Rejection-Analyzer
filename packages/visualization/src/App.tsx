@@ -6,7 +6,7 @@ import {
   type Edge,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import type {AnalysisResult} from '../../types';
+import type {AnalysisResult} from '../../types.ts';
 
 // Hardcoded analysis output — replace with real analysis later
 const mockResult: AnalysisResult = {
