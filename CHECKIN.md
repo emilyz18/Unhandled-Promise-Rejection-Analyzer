@@ -60,3 +60,111 @@ We explored several candidate analysis directions:
   - Division of responsibilities
 - By week 2, we plan to have some simple visualization implemented (Angelina, Emily), and working on improving the TypeScript AST logic (Jeffrey, Brian, Kyaw), and improving control flow graph node construction (Everyone)
 - By week 3, we plan to have more concrete/edge cases implemented (Jeffrey, Brian, Kyaw), and working on refining our visualization (Angelina, Emily), as well as start manually testing for bugs (everyone)
+
+---
+
+# Checkin 3
+
+## Mockup of how your project is planned to operate (as used for your first user study)
+
+**Example one:**
+```typescript
+// This is the source code that will be analyzed.
+// It contains one handled and one unhandled promise.
+
+async function fetchUser(id: number): Promise<string> {
+  if (id <= 0) {
+    throw new Error('Invalid ID');
+  }
+  return 'user_' + id;
+}
+
+async function main() {
+  // HANDLED: wrapped in try/catch
+  try {
+    const user = await fetchUser(1);
+    console.log(user);
+  } catch (e) {
+    console.error(e);
+  }
+
+  // UNHANDLED: no try/catch
+  const user2 = await fetchUser(-1);
+  console.log(user2);
+}
+```
+![Example 1 Graph](img/example1.jpg)
+
+
+**Example two (more complex):**
+```typescript
+// Simple async function with resolve/reject
+export async function fetchUser(id: number): Promise<string> {
+  if (id <= 0) {
+    throw new Error('Invalid ID');
+  }
+  return 'user_' + id;
+}
+
+// --- Async/await: handled and unhandled ---
+async function mainHandledUnhandled() {
+  // HANDLED: wrapped in try/catch
+  try {
+    const user = await fetchUser(1);
+    console.log(user);
+  } catch (e) {
+    console.error(e);
+  }
+
+  // UNHANDLED: no try/catch
+  const user2 = await fetchUser(-1);
+  console.log(user2);
+}
+
+// --- Promise syntax: handled and unhandled ---
+function mainPromiseSyntax() {
+  // HANDLED: has catch handler
+  fetchUser(1).then((id) => { console.log(id); }).catch((e) => { console.error(e); });
+
+  // UNHANDLED: no catch handler
+  fetchUser(1).then((id) => { console.log(id); });
+}
+
+// --- Unresolved promises: missing await ---
+async function mainUnresolvedAwait() {
+  // RESOLVED: async function is awaited
+  const user = await fetchUser(1);
+
+  // UNRESOLVED: `await` is missing
+  const user2 = fetchUser(1);
+}
+
+// --- Unresolved promises: missing .then() ---
+function mainUnresolvedThen() {
+  // RESOLVED: promise has `.then()` handler
+  fetchUser(1).then((id) => { console.log(id); }).catch((e) => { console.error(e); });
+
+  // UNRESOLVED: `.then()` handler is missing
+  fetchUser(1);
+}
+```
+![Example 2 Graph](img/example2.jpg)
+
+
+## Notes about first user study results
+
+- Showed the user two example snippets of the input code, and also showed them the corresponding graph
+- In our current call graph, we only have a single node for a function, regardless of how many times the function is called. The user suggested that each function call should be a separate node, and the graph should be a directed graph with the caller pointing to the callee.
+- The user also suggested that the wording we are using in our graph is a bit unclear, for example they found it confusing to differentiate between “unhandled” and “unresolved”, especially for “unresolved” since the corresponding function isn’t actually unresolved. They also mentioned that we could have a legend in our graph to better represent what colour represents what, and to differentiate between function call edges and conditional edges
+- The user suggested an idea that we could include what exactly is problematic in the call graph, and suggested that users could be able to click/hover on a node, and then more information will be shown. We plan to consider this idea if we have additional time, but have not made any plans around it.
+
+## Any changes to original design
+
+- Decided to not implement vscode extension, and instead implement visualization as a web GUI
+- Decided that checking for unresolved/resolved promises are out-of-scope for now, we will focus for checking for handled/unhandled promises for now
+
+## Progress against the timeline planned for your team, including the specific goals you defined (as part of Check-in 2) for Check-in 3; any revisions to future Check-in goals
+
+- Currently have a simple example input. Work on coming up with 1 or 2 good examples of the input, and also generate the visualization for those examples
+- We currently have a hardcoded implementation checking for handled/unhandled promises for the async/await syntax, we need to ensure that this works for arbitrary files with basic control flow (ignoring loops for now) and do the same for the promise syntax
+- Currently the visualization is hard-coded. We plan to add the implementation to bridge between the analysis and the visualization
