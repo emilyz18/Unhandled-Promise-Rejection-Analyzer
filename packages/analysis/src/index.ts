@@ -1,9 +1,5 @@
 import {Project, SyntaxKind, Node} from 'ts-morph';
-import type {
-  AnalysisResult,
-  GraphNode,
-  GraphEdge,
-} from '../../types.js';
+import type {AnalysisResult, GraphNode, GraphEdge} from '../../types.js';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 

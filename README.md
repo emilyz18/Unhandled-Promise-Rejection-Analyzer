@@ -31,12 +31,10 @@ pnpm install
 
 ```
 packages/
-  shared/          TypeScript types shared between analysis and visualization
-  analysis/        Parses .ts files with ts-morph, detects promise handling, outputs IR
-  visualization/   React + React Flow app that renders the IR as an interactive graph
+  types.ts           Shared IR schema (AnalysisResult, GraphNode, GraphEdge)
+  analysis/          Parses .ts files with ts-morph, detects promise handling, outputs IR
+  visualization/     React + React Flow app that renders the IR as an interactive graph
 ```
-
-**shared** defines the IR schema (`AnalysisResult`, `GraphNode`, `GraphEdge`) — the contract between the other two packages.
 
 **analysis** reads a TypeScript file, walks the AST, checks whether each `await` is inside a `try/catch`, and produces a JSON graph of nodes (functions) and edges (calls) with handled/unhandled labels.
 
