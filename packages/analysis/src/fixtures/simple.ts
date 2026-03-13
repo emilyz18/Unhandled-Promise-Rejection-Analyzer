@@ -3,9 +3,9 @@
 
 async function fetchUser(id: number): Promise<string> {
   if (id <= 0) {
-    throw new Error("Invalid ID");
+    throw new Error('Invalid ID');
   }
-  return "user_" + id;
+  return 'user_' + id;
 }
 
 async function main() {

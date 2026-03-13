@@ -13,40 +13,31 @@ Install pnpm if you don't have it:
 npm install -g pnpm
 ```
 
-## Setup
+## Getting Started
 
 ```
 pnpm install
-pnpm build
 ```
 
-## Running
+## Scripts
 
-Start the visualization dev server:
-
-```
-pnpm dev
-```
-
-Then open http://localhost:5173 in your browser.
-
-Run the analysis CLI on the test fixture:
-
-```
-pnpm --filter analysis analyze
-```
+| Command        | Description                                         |
+| -------------- | --------------------------------------------------- |
+| `pnpm dev`     | Start the visualization dev server (localhost:5173)  |
+| `pnpm analyze` | Run the analysis on the test fixture                |
+| `pnpm build`   | Build all packages for production                   |
 
 ## Project Structure
 
-This is a pnpm monorepo with three packages:
-
 ```
 packages/
-  shared/          Shared TypeScript types (the IR schema used by both packages)
-  analysis/        Parses TypeScript source with ts-morph, outputs IR (nodes + edges)
+  shared/          TypeScript types shared between analysis and visualization
+  analysis/        Parses .ts files with ts-morph, detects promise handling, outputs IR
   visualization/   React + React Flow app that renders the IR as an interactive graph
 ```
 
-- **shared** defines the `AnalysisResult`, `GraphNode`, and `GraphEdge` types — the contract between analysis and visualization.
-- **analysis** reads a `.ts` file, walks the AST, and produces IR JSON.
-- **visualization** takes IR data and renders colored nodes (by promise state) with animated edges in the browser.
+**shared** defines the IR schema (`AnalysisResult`, `GraphNode`, `GraphEdge`) — the contract between the other two packages.
+
+**analysis** reads a TypeScript file, walks the AST, checks whether each `await` is inside a `try/catch`, and produces a JSON graph of nodes (functions) and edges (calls) with handled/unhandled labels.
+
+**visualization** renders the graph in the browser with color-coded nodes and animated edges. Currently uses hardcoded mock data — not yet wired to analysis output.
