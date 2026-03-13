@@ -1,7 +1,6 @@
 import {Project, SyntaxKind, Node} from 'ts-morph';
 import type {AnalysisResult, GraphNode, GraphEdge} from '../../types.ts';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 
 function isInsideTryBlock(node: Node): boolean {
   let current = node.getParent();
@@ -90,13 +89,10 @@ export function analyzeFile(filePath: string): AnalysisResult {
 }
 
 // CLI entry point
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const inputPath =
     process.argv[2] ||
-    path.resolve(__dirname, '..', 'src', 'fixtures', 'simple.ts');
+    path.resolve(import.meta.dirname, '..', 'src', 'fixtures', 'simple.ts');
   const result = analyzeFile(path.resolve(inputPath));
   console.log(JSON.stringify(result, null, 2));
 }

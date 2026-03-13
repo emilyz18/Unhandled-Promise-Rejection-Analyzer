@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=18"
+    "node": ">=22.6.0"
   },
   "scripts": {
     "dev": "pnpm --filter visualization dev",
-    "build": "pnpm -r build",
+    "build": "pnpm --filter visualization build",
+    "typecheck": "pnpm -r typecheck",
     "analyze": "pnpm --filter analysis analyze"
   },
   "devDependencies": {

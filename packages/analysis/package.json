@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit",
+    "typecheck": "tsc",
     "analyze": "node src/index.ts"
   },
   "dependencies": {
