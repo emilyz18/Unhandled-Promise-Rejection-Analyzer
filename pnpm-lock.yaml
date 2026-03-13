@@ -20,20 +20,12 @@ importers:
 
   packages/analysis:
     dependencies:
-      '@promise-analyzer/shared':
-        specifier: workspace:*
-        version: link:../shared
       ts-morph:
         specifier: ^24.0.0
         version: 24.0.0
 
-  packages/shared: {}
-
   packages/visualization:
     dependencies:
-      '@promise-analyzer/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@xyflow/react':
         specifier: ^12.0.0
         version: 12.10.1(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)

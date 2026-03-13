@@ -8,7 +8,6 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@promise-analyzer/shared": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "@xyflow/react": "^12.0.0"

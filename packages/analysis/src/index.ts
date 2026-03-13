@@ -3,7 +3,7 @@ import type {
   AnalysisResult,
   GraphNode,
   GraphEdge,
-} from '@promise-analyzer/shared';
+} from '../../types.js';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 

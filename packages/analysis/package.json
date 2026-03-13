@@ -3,14 +3,11 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc --noEmit",
     "analyze": "tsx src/index.ts"
   },
   "dependencies": {
-    "@promise-analyzer/shared": "workspace:*",
     "ts-morph": "^24.0.0"
   }
 }
