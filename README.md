@@ -1,41 +1,62 @@
 # Promise Analyzer
 
-A TypeScript static analysis tool that detects unhandled promise rejections and visualizes the results as an interactive call graph.
+Static analysis tool that detects unhandled promise rejections in TypeScript code and visualizes the results as an interactive call graph.
 
-## Prerequisites
+It parses TypeScript files using [ts-morph](https://ts-morph.com), walks the AST to check whether each `await` is inside a `try/catch`, and outputs a graph of functions (nodes) and calls (edges) labeled as handled or unhandled. The visualization renders this graph in the browser with color-coded nodes.
 
-- [Node.js](https://nodejs.org/) v18+
-- [pnpm](https://pnpm.io/) v9+
+## Setup
 
-Install pnpm if you don't have it:
+Requires **Node.js v18+** and **pnpm v9+**.
 
-```
-npm install -g pnpm
-```
-
-## Getting Started
-
-```
+```bash
+npm install -g pnpm   # if you don't have pnpm
 pnpm install
 ```
 
-## Scripts
+## Usage
 
-| Command        | Description                                         |
-| -------------- | --------------------------------------------------- |
-| `pnpm dev`     | Start the visualization dev server (localhost:5173)  |
-| `pnpm analyze` | Run the analysis on the test fixture                |
-| `pnpm build`   | Build all packages for production                   |
+```bash
+pnpm analyze    # Run analysis on the test fixture and print JSON output
+pnpm dev        # Start the visualization dev server at localhost:5173
+pnpm build      # Build all packages for production
+pnpm typecheck  # Type-check all packages
+```
+
+`pnpm analyze` runs the analyzer against `packages/analysis/src/fixtures/simple.ts` and prints a JSON result containing nodes (functions) and edges (calls) with their promise-handling status.
+
+`pnpm dev` opens a React app at `localhost:5173` that renders the call graph using [React Flow](https://reactflow.dev) with pan, zoom, and animated edges.
 
 ## Project Structure
 
+This is a pnpm monorepo with two packages and a shared types file:
+
 ```
 packages/
-  types.ts           Shared IR schema (AnalysisResult, GraphNode, GraphEdge)
-  analysis/          Parses .ts files with ts-morph, detects promise handling, outputs IR
-  visualization/     React + React Flow app that renders the IR as an interactive graph
+  types.ts            Shared IR schema (GraphNode, GraphEdge, AnalysisResult)
+  analysis/src/
+    index.ts           Core analysis — AST traversal, promise detection, IR output
+    fixtures/simple.ts Sample TypeScript file used as analysis input
+  visualization/src/
+    App.tsx            React Flow graph with color-coded nodes and animated edges
+    main.tsx           React entry point
 ```
 
-**analysis** reads a TypeScript file, walks the AST, checks whether each `await` is inside a `try/catch`, and produces a JSON graph of nodes (functions) and edges (calls) with handled/unhandled labels.
+### Analysis
 
-**visualization** renders the graph in the browser with color-coded nodes and animated edges. Currently uses hardcoded mock data — not yet wired to analysis output.
+Reads a `.ts` file, finds all async functions and await expressions, and determines each function's promise state:
+
+- **handled** — all awaits are inside a try/catch
+- **unhandled** — at least one await is not inside a try/catch
+- **unresolved** — async function with throws but no awaits
+
+It also builds edges between functions based on call expressions, noting whether each call is awaited and/or wrapped in error handling. The output is a JSON object matching the `AnalysisResult` type in `packages/types.ts`.
+
+### Visualization
+
+Renders the analysis output as an interactive graph:
+
+- **Green** nodes — handled promises
+- **Red** nodes — unhandled promises
+- **Yellow** nodes — unresolved promises
+
+Edges are animated and labeled with call details (line number, handling status).
