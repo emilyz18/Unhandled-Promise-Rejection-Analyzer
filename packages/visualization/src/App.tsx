@@ -18,18 +18,18 @@ const mockResult: AnalysisResult = {
       lineRange: [44, 58],
       promiseState: 'neutral',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 460, y: 62},
+      position: {x: 560, y: 0},
     },
 
     // ── Tier 2 ──────────────────────────────────────────────
     {
       id: 'call_authorizeAction',
-      functionName: 'authorizeAction(1, -5, "write")',
+      functionName: 'authorizeAction(1,-5,"write")',
       filePath: 'example.ts',
       lineRange: [53, 54],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 125, y: 230},
+      position: {x: 100, y: 160},
     },
     {
       id: 'call_loadUserProfile_7',
@@ -38,7 +38,7 @@ const mockResult: AnalysisResult = {
       lineRange: [57, 57],
       promiseState: 'unobserved',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 560, y: 230},
+      position: {x: 700, y: 160},
     },
     {
       id: 'call_notifyUser',
@@ -47,7 +47,7 @@ const mockResult: AnalysisResult = {
       lineRange: [58, 58],
       promiseState: 'neutral',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 900, y: 230},
+      position: {x: 1100, y: 160},
     },
 
     // ── Tier 3 col 1 — authorizeAction children ─────────────
@@ -58,7 +58,7 @@ const mockResult: AnalysisResult = {
       lineRange: [33, 33],
       promiseState: 'unhandled',
       pathConditions: {resolve: ['id > 0'], reject: ['id <= 0']},
-      position: {x: 0, y: 420},
+      position: {x: 0, y: 360},
     },
     {
       id: 'call_fetchPerms_reqId',
@@ -67,7 +67,7 @@ const mockResult: AnalysisResult = {
       lineRange: [38, 38],
       promiseState: 'unhandled',
       pathConditions: {resolve: ['userId <= 1000'], reject: ['userId > 1000']},
-      position: {x: 200, y: 420},
+      position: {x: 220, y: 360},
     },
     {
       id: 'call_saveAuditLog_self',
@@ -77,27 +77,27 @@ const mockResult: AnalysisResult = {
       promiseState: 'unobserved',
       ifCondition: 'if requesterId === targetId',
       pathConditions: {resolve: ['!!action'], reject: ['!action']},
-      position: {x: 400, y: 420},
+      position: {x: 440, y: 360},
     },
 
-    // ── Tier 3 col 2 — loadUserProfile(7) children ──────────
+// ── Tier 3 col 2 — loadUserProfile(7) children ──────────
     {
       id: 'call_fetchUser_7',
       functionName: 'fetchUser(7)',
       filePath: 'example.ts',
       lineRange: [19, 19],
-      promiseState: 'unobserved',
+      promiseState: 'unhandled',  // was 'unobserved'
       pathConditions: {resolve: ['id > 0'], reject: ['id <= 0']},
-      position: {x: 560, y: 420},
+      position: {x: 660, y: 360},
     },
     {
       id: 'call_fetchPerms_2',
       functionName: 'fetchPermissions(user.id)',
       filePath: 'example.ts',
       lineRange: [20, 20],
-      promiseState: 'unobserved',
+      promiseState: 'unhandled',  // was 'unobserved'
       pathConditions: {resolve: ['userId <= 1000'], reject: ['userId > 1000']},
-      position: {x: 730, y: 420},
+      position: {x: 880, y: 360},
     },
 
     // ── Tier 3 col 3 — notifyUser children ──────────────────
@@ -108,7 +108,7 @@ const mockResult: AnalysisResult = {
       lineRange: [46, 46],
       promiseState: 'unhandled',
       pathConditions: {resolve: ['id > 0'], reject: ['id <= 0']},
-      position: {x: 900, y: 420},
+      position: {x: 1060, y: 360},
     },
     {
       id: 'call_fetchPerms_3',
@@ -117,120 +117,75 @@ const mockResult: AnalysisResult = {
       lineRange: [49, 49],
       promiseState: 'unobserved',
       pathConditions: {resolve: ['userId <= 1000'], reject: ['userId > 1000']},
-      position: {x: 1100, y: 420},
+      position: {x: 1280, y: 360},
     },
 
-    // ── Tier 4 col 1 — outcome nodes ────────────────────────
+    // ── Tier 4 — shared outcome nodes (one per unique outcome) ─
+    // fetchUser can throw — shared by targetId, #7, #B
     {
-      id: 'outcome_col1_fetchUser_throw',
+      id: 'outcome_fetchUser_throw',
       functionName: 'throw Error',
       filePath: 'example.ts',
       lineRange: [4, 4],
       promiseState: 'reject',
       pathConditions: {resolve: [], reject: ['id <= 0']},
-      position: {x: 0, y: 620},
+      position: {x: 440, y: 580},
     },
+
+    // fetchPerms can throw — shared by reqId, #2, #3
     {
-      id: 'outcome_col1_fetchPerms_throw',
+      id: 'outcome_fetchPerms_throw',
       functionName: 'throw Error',
       filePath: 'example.ts',
       lineRange: [9, 9],
       promiseState: 'reject',
       pathConditions: {resolve: [], reject: ['userId > 1000']},
-      position: {x: 200, y: 620},
+      position: {x: 770, y: 580},
     },
+
+    // saveAuditLog reject — unique to saveAuditLog
     {
-      id: 'outcome_col1_saveAudit_resolve',
-      functionName: 'resolve()',
-      filePath: 'example.ts',
-      lineRange: [16, 16],
-      promiseState: 'resolve',
-      pathConditions: {resolve: ['!!action'], reject: []},
-      position: {x: 380, y: 620},
-    },
-    {
-      id: 'outcome_col1_saveAudit_reject',
+      id: 'outcome_saveAudit_reject',
       functionName: 'reject(err)',
       filePath: 'example.ts',
       lineRange: [15, 15],
       promiseState: 'reject',
       pathConditions: {resolve: [], reject: ['!action']},
-      position: {x: 560, y: 620},
-    },
-
-    // ── Tier 4 col 2 — outcome nodes ────────────────────────
-    {
-      id: 'outcome_col2_fetchUser_throw',
-      functionName: 'throw Error',
-      filePath: 'example.ts',
-      lineRange: [4, 4],
-      promiseState: 'reject',
-      pathConditions: {resolve: [], reject: ['id <= 0']},
-      position: {x: 560, y: 620},
-    },
-    {
-      id: 'outcome_col2_fetchPerms_throw',
-      functionName: 'throw Error',
-      filePath: 'example.ts',
-      lineRange: [9, 9],
-      promiseState: 'reject',
-      pathConditions: {resolve: [], reject: ['userId > 1000']},
-      position: {x: 730, y: 620},
-    },
-
-    // ── Tier 4 col 3 — outcome nodes ────────────────────────
-    {
-      id: 'outcome_col3_fetchUser_throw',
-      functionName: 'throw Error',
-      filePath: 'example.ts',
-      lineRange: [4, 4],
-      promiseState: 'reject',
-      pathConditions: {resolve: [], reject: ['id <= 0']},
-      position: {x: 900, y: 620},
-    },
-    {
-      id: 'outcome_col3_fetchPerms_throw',
-      functionName: 'throw Error',
-      filePath: 'example.ts',
-      lineRange: [9, 9],
-      promiseState: 'reject',
-      pathConditions: {resolve: [], reject: ['userId > 1000']},
-      position: {x: 1100, y: 620},
+      position: {x: 330, y: 580},
     },
   ],
 
   edges: [
-    // main → tier 2
-    {id: 'e_main_auth',   source: 'main', target: 'call_authorizeAction',   label: 'await · no catch'},
-    {id: 'e_main_lup7',   source: 'main', target: 'call_loadUserProfile_7', label: 'no await'},
-    {id: 'e_main_notify', source: 'main', target: 'call_notifyUser',        label: 'call'},
+    // ── main → tier 2 ────────────────────────────────────────
+    {id: 'e_main_auth',   source: 'main', target: 'call_authorizeAction'},
+    {id: 'e_main_lup7',   source: 'main', target: 'call_loadUserProfile_7'},
+    {id: 'e_main_notify', source: 'main', target: 'call_notifyUser'},
 
-    // authorizeAction → col 1 tier 3
-    {id: 'e_auth_fu_tgt', source: 'call_authorizeAction', target: 'call_fetchUser_targetId', label: 'await · no catch'},
-    {id: 'e_auth_fp_req', source: 'call_authorizeAction', target: 'call_fetchPerms_reqId',   label: 'await · no catch'},
-    {id: 'e_auth_sal',    source: 'call_authorizeAction', target: 'call_saveAuditLog_self',  label: 'call'},
+    // ── authorizeAction → tier 3 ─────────────────────────────
+    {id: 'e_auth_fu_tgt', source: 'call_authorizeAction', target: 'call_fetchUser_targetId'},
+    {id: 'e_auth_fp_req', source: 'call_authorizeAction', target: 'call_fetchPerms_reqId'},
+    {id: 'e_auth_sal',    source: 'call_authorizeAction', target: 'call_saveAuditLog_self'},
 
-    // loadUserProfile(7) → col 2 tier 3
-    {id: 'e_lup7_fu7', source: 'call_loadUserProfile_7', target: 'call_fetchUser_7',  label: 'await'},
-    {id: 'e_lup7_fp2', source: 'call_loadUserProfile_7', target: 'call_fetchPerms_2', label: 'await'},
+    // ── loadUserProfile(7) → tier 3 ──────────────────────────
+    {id: 'e_lup7_fu7', source: 'call_loadUserProfile_7', target: 'call_fetchUser_7'},
+    {id: 'e_lup7_fp2', source: 'call_loadUserProfile_7', target: 'call_fetchPerms_2'},
 
-    // notifyUser → col 3 tier 3
-    {id: 'e_notify_fuB', source: 'call_notifyUser', target: 'call_fetchUser_B',  label: '.then() only'},
-    {id: 'e_notify_fp3', source: 'call_notifyUser', target: 'call_fetchPerms_3', label: 'return ignored'},
+    // ── notifyUser → tier 3 ──────────────────────────────────
+    {id: 'e_notify_fuB', source: 'call_notifyUser', target: 'call_fetchUser_B'},
+    {id: 'e_notify_fp3', source: 'call_notifyUser', target: 'call_fetchPerms_3'},
 
-    // col 1 outcome edges
-    {id: 'e_col1_fu_throw', source: 'call_fetchUser_targetId', target: 'outcome_col1_fetchUser_throw'},
-    {id: 'e_col1_fp_throw', source: 'call_fetchPerms_reqId',   target: 'outcome_col1_fetchPerms_throw'},
-    {id: 'e_col1_sal_res',  source: 'call_saveAuditLog_self',  target: 'outcome_col1_saveAudit_resolve'},
-    {id: 'e_col1_sal_rej',  source: 'call_saveAuditLog_self',  target: 'outcome_col1_saveAudit_reject'},
+    // ── fetchUser call sites → shared throw ───────────────────
+    {id: 'e_fu_tgt_throw', source: 'call_fetchUser_targetId', target: 'outcome_fetchUser_throw'},
+    {id: 'e_fu_7_throw',   source: 'call_fetchUser_7',        target: 'outcome_fetchUser_throw'},
+    {id: 'e_fuB_throw',    source: 'call_fetchUser_B',        target: 'outcome_fetchUser_throw'},
 
-    // col 2 outcome edges
-    {id: 'e_col2_fu_throw', source: 'call_fetchUser_7',  target: 'outcome_col2_fetchUser_throw'},
-    {id: 'e_col2_fp_throw', source: 'call_fetchPerms_2', target: 'outcome_col2_fetchPerms_throw'},
+    // ── fetchPerms call sites → shared throw ──────────────────
+    {id: 'e_fp_req_throw', source: 'call_fetchPerms_reqId', target: 'outcome_fetchPerms_throw'},
+    {id: 'e_fp_2_throw',   source: 'call_fetchPerms_2',     target: 'outcome_fetchPerms_throw'},
+    {id: 'e_fp_3_throw',   source: 'call_fetchPerms_3',     target: 'outcome_fetchPerms_throw'},
 
-    // col 3 outcome edges
-    {id: 'e_col3_fu_throw', source: 'call_fetchUser_B',  target: 'outcome_col3_fetchUser_throw'},
-    {id: 'e_col3_fp_throw', source: 'call_fetchPerms_3', target: 'outcome_col3_fetchPerms_throw'},
+    // ── saveAuditLog → its own two outcomes ───────────────────
+    {id: 'e_sal_rej', source: 'call_saveAuditLog_self', target: 'outcome_saveAudit_reject'},
   ],
 };
 
