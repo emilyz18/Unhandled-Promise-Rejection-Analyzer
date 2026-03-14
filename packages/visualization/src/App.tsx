@@ -2,11 +2,13 @@ import {
   ReactFlow,
   Background,
   Controls,
+  Panel,
   type Node,
   type Edge,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type {AnalysisResult} from '../../types.ts';
+import {Legend} from './Legend.tsx';
 
 const mockResult: AnalysisResult = {
   nodes: [
@@ -270,6 +272,9 @@ export default function App() {
         fitViewOptions={{padding: 0.15}}>
         <Background color="#f0f0f0" gap={20} />
         <Controls />
+        <Panel position="top-right">
+          <Legend />
+        </Panel>
       </ReactFlow>
     </div>
   );
