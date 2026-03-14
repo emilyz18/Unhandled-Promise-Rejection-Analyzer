@@ -79,6 +79,7 @@ function notifyUser(userId: number, message: string): void {
 // ── main ───────────────────────────────────────────────────────
 
 async function main() {
+    console.log("Starting main");
 
   // HANDLED (propagated, since function calls inside loadUserProfile are not handled)
   try {
@@ -97,3 +98,5 @@ async function main() {
   // normal function call
   notifyUser(1, "Your session is expiring");
 }
+
+main().catch((e) => console.error("Main error:", e));
