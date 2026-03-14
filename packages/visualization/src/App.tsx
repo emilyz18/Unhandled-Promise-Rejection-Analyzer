@@ -57,17 +57,8 @@ const mockResult: AnalysisResult = {
       filePath: 'example.ts',
       lineRange: [33, 33],
       promiseState: 'unhandled',
-      pathConditions: {resolve: ['id > 0'], reject: ['id <= 0']},
+      pathConditions: {resolve: [], reject: []},
       position: {x: 0, y: 360},
-    },
-    {
-      id: 'call_fetchPerms_reqId',
-      functionName: 'fetchPermissions(requester.id)',
-      filePath: 'example.ts',
-      lineRange: [38, 38],
-      promiseState: 'unhandled',
-      pathConditions: {resolve: ['userId <= 1000'], reject: ['userId > 1000']},
-      position: {x: 220, y: 360},
     },
     {
       id: 'call_saveAuditLog_self',
@@ -76,18 +67,27 @@ const mockResult: AnalysisResult = {
       lineRange: [35, 37],
       promiseState: 'unobserved',
       ifCondition: 'if requesterId === targetId',
-      pathConditions: {resolve: ['!!action'], reject: ['!action']},
+      pathConditions: {resolve: [], reject: []},
+      position: {x: 220, y: 360},
+    },
+    {
+      id: 'call_fetchPerms_reqId',
+      functionName: 'fetchPermissions(requester.id)',
+      filePath: 'example.ts',
+      lineRange: [38, 38],
+      promiseState: 'unhandled',
+      pathConditions: {resolve: [], reject: []},
       position: {x: 440, y: 360},
     },
 
-// ── Tier 3 col 2 — loadUserProfile(7) children ──────────
+    // ── Tier 3 col 2 — loadUserProfile(7) children ──────────
     {
       id: 'call_fetchUser_7',
       functionName: 'fetchUser(7)',
       filePath: 'example.ts',
       lineRange: [19, 19],
-      promiseState: 'unhandled',  // was 'unobserved'
-      pathConditions: {resolve: ['id > 0'], reject: ['id <= 0']},
+      promiseState: 'unhandled',
+      pathConditions: {resolve: [], reject: []},
       position: {x: 660, y: 360},
     },
     {
@@ -95,8 +95,8 @@ const mockResult: AnalysisResult = {
       functionName: 'fetchPermissions(user.id)',
       filePath: 'example.ts',
       lineRange: [20, 20],
-      promiseState: 'unhandled',  // was 'unobserved'
-      pathConditions: {resolve: ['userId <= 1000'], reject: ['userId > 1000']},
+      promiseState: 'unhandled',
+      pathConditions: {resolve: [], reject: []},
       position: {x: 880, y: 360},
     },
 
@@ -107,7 +107,7 @@ const mockResult: AnalysisResult = {
       filePath: 'example.ts',
       lineRange: [46, 46],
       promiseState: 'unhandled',
-      pathConditions: {resolve: ['id > 0'], reject: ['id <= 0']},
+      pathConditions: {resolve: [], reject: []},
       position: {x: 1060, y: 360},
     },
     {
@@ -116,12 +116,11 @@ const mockResult: AnalysisResult = {
       filePath: 'example.ts',
       lineRange: [49, 49],
       promiseState: 'unobserved',
-      pathConditions: {resolve: ['userId <= 1000'], reject: ['userId > 1000']},
+      pathConditions: {resolve: [], reject: []},
       position: {x: 1280, y: 360},
     },
 
-    // ── Tier 4 — shared outcome nodes (one per unique outcome) ─
-    // fetchUser can throw — shared by targetId, #7, #B
+    // ── Tier 4 — shared outcome nodes ───────────────────────
     {
       id: 'outcome_fetchUser_throw',
       functionName: 'throw Error',
@@ -131,8 +130,6 @@ const mockResult: AnalysisResult = {
       pathConditions: {resolve: [], reject: ['id <= 0']},
       position: {x: 440, y: 580},
     },
-
-    // fetchPerms can throw — shared by reqId, #2, #3
     {
       id: 'outcome_fetchPerms_throw',
       functionName: 'throw Error',
@@ -142,8 +139,6 @@ const mockResult: AnalysisResult = {
       pathConditions: {resolve: [], reject: ['userId > 1000']},
       position: {x: 770, y: 580},
     },
-
-    // saveAuditLog reject — unique to saveAuditLog
     {
       id: 'outcome_saveAudit_reject',
       functionName: 'reject(err)',
@@ -151,7 +146,7 @@ const mockResult: AnalysisResult = {
       lineRange: [15, 15],
       promiseState: 'reject',
       pathConditions: {resolve: [], reject: ['!action']},
-      position: {x: 330, y: 580},
+      position: {x: 220, y: 580},
     },
   ],
 
@@ -163,8 +158,8 @@ const mockResult: AnalysisResult = {
 
     // ── authorizeAction → tier 3 ─────────────────────────────
     {id: 'e_auth_fu_tgt', source: 'call_authorizeAction', target: 'call_fetchUser_targetId'},
-    {id: 'e_auth_fp_req', source: 'call_authorizeAction', target: 'call_fetchPerms_reqId'},
     {id: 'e_auth_sal',    source: 'call_authorizeAction', target: 'call_saveAuditLog_self'},
+    {id: 'e_auth_fp_req', source: 'call_authorizeAction', target: 'call_fetchPerms_reqId'},
 
     // ── loadUserProfile(7) → tier 3 ──────────────────────────
     {id: 'e_lup7_fu7', source: 'call_loadUserProfile_7', target: 'call_fetchUser_7'},
@@ -184,7 +179,7 @@ const mockResult: AnalysisResult = {
     {id: 'e_fp_2_throw',   source: 'call_fetchPerms_2',     target: 'outcome_fetchPerms_throw'},
     {id: 'e_fp_3_throw',   source: 'call_fetchPerms_3',     target: 'outcome_fetchPerms_throw'},
 
-    // ── saveAuditLog → its own two outcomes ───────────────────
+    // ── saveAuditLog → reject outcome ─────────────────────────
     {id: 'e_sal_rej', source: 'call_saveAuditLog_self', target: 'outcome_saveAudit_reject'},
   ],
 };
@@ -194,21 +189,23 @@ const mockResult: AnalysisResult = {
 type StateStyle = {background: string; border: string; color: string};
 
 const stateStyles: Record<string, StateStyle> = {
-  neutral:          {background: '#f9fafb', border: '#9ca3af', color: '#111827'},
-  handled:          {background: '#9FE1CB', border: '#0F6E56', color: '#04342C'},
-  handled_propagated: {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
-  unhandled:        {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
-  unobserved:       {background: '#FAEEDA', border: '#BA7517', color: '#412402'},
-  resolve:          {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
-  reject:           {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
+  neutral:             {background: '#f9fafb', border: '#9ca3af', color: '#111827'},
+  handled:             {background: '#9FE1CB', border: '#0F6E56', color: '#04342C'},
+  handled_propagated:  {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
+  unhandled:           {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
+  unobserved:          {background: '#FAEEDA', border: '#BA7517', color: '#412402'},
+  resolve:             {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
+  reject:              {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
 };
 
 const edgeColors: Record<string, string> = {
-  unhandled:  '#A32D2D',
-  unobserved: '#BA7517',
-  neutral:    '#9ca3af',
-  resolve:    '#0F6E56',
-  reject:     '#A32D2D',
+  neutral:             '#9ca3af',
+  handled:             '#0F6E56',
+  handled_propagated:  '#0F6E56',
+  unhandled:           '#A32D2D',
+  unobserved:          '#BA7517',
+  resolve:             '#0F6E56',
+  reject:              '#A32D2D',
 };
 
 // ── Converters ───────────────────────────────────────────────────────────────
@@ -217,7 +214,6 @@ function toFlowNodes(result: AnalysisResult): Node[] {
   return result.nodes.map(n => {
     const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
 
-    // Build label: name + state + optional ifCondition + conditions
     const lines: string[] = [n.functionName, `[${n.promiseState}]`];
     if (n.ifCondition) lines.push(n.ifCondition);
     if (n.pathConditions.resolve.length)
@@ -247,26 +243,17 @@ function toFlowNodes(result: AnalysisResult): Node[] {
 
 function toFlowEdges(result: AnalysisResult): Edge[] {
   return result.edges.map(e => {
-    // Outcome edges (no label) are thinner and muted
-    const isOutcome = e.id.startsWith('e_col') && !e.label;
-    // Color call edges by source node's promiseState
-    const sourceNode = mockResult.nodes.find(n => n.id === e.source);
-    const color = sourceNode
-      ? (edgeColors[sourceNode.promiseState] ?? '#9ca3af')
-      : '#9ca3af';
+    const isOutcomeEdge = e.target.startsWith('outcome_');
 
     return {
       id: e.id,
       source: e.source,
       target: e.target,
-      label: e.label ?? '',
-      markerEnd: {type: 'arrowclosed' as const, color},
+      markerEnd: {type: 'arrowclosed' as const, color: '#9ca3af'},
       style: {
-        stroke: isOutcome ? '#d1d5db' : color,
-        strokeWidth: isOutcome ? 1 : 1.5,
+        stroke: '#9ca3af',
+        strokeWidth: isOutcomeEdge ? 1 : 1.5,
       },
-      labelStyle: {fontSize: 10, fill: '#6b7280'},
-      labelBgStyle: {fill: '#ffffff', fillOpacity: 0.85},
     };
   });
 }
@@ -281,7 +268,7 @@ export default function App() {
         edges={toFlowEdges(mockResult)}
         fitView
         fitViewOptions={{padding: 0.15}}>
-        <Background color="#f0f0f0" gap={20}/>
+        <Background color="#f0f0f0" gap={20} />
         <Controls />
       </ReactFlow>
     </div>
