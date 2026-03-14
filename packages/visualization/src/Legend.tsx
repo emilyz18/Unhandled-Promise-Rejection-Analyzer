@@ -4,18 +4,17 @@ const stateStyles: Record<string, StateStyle> = {
   neutral:             {background: '#f9fafb', border: '#9ca3af', color: '#111827'},
 //   handled:             {background: '#9FE1CB', border: '#0F6E56', color: '#04342C'},
 //   handled_propagated:  {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
-  unhandled:           {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
+  unhandled:           {background: '#FED1D1', border: '#DC2626', color: '#7F1D1D'},
   unobserved:          {background: '#FAEEDA', border: '#BA7517', color: '#412402'},
 //   resolve:             {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
   reject:              {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
 };
 
 export function Legend() {
-  const legendItems: {label: string; key: keyof typeof stateStyles}[] = [
-    // {label: 'handled', key: 'handled'},
-    // {label: 'handled (prop.)', key: 'handled_propagated'},
-    {label: 'unhandled', key: 'unhandled'},
-    {label: 'unobserved', key: 'unobserved'},
+  const legendItems: {label: string; key: keyof typeof stateStyles; description?: string}[] = [
+    {label: 'neutral', key: 'neutral'},
+    {label: 'unhandled', key: 'unhandled', description: 'A promise is created but its result is ignored'},
+    {label: 'unobserved', key: 'unobserved', description: 'A promise is created but never awaited or chained'},
     {label: 'reject', key: 'reject'},
   ];
 
@@ -41,16 +40,15 @@ export function Legend() {
         }}>
         Legend
       </div>
-      {legendItems.map(({label, key}) => {
+      {legendItems.map(({label, key, description}) => {
         const style = stateStyles[key];
         return (
           <div
             key={key}
             style={{
               display: 'flex',
-              alignItems: 'center',
               gap: 8,
-              marginBottom: 6,
+              marginBottom: description ? 10 : 6,
             }}>
             <div
               style={{
@@ -60,9 +58,17 @@ export function Legend() {
                 background: style.background,
                 border: `1.5px solid ${style.border}`,
                 flexShrink: 0,
+                marginTop: 1,
               }}
             />
-            <span style={{color: '#374151'}}>{label}</span>
+            <div>
+              <div style={{color: '#374151', marginBottom: description ? 2 : 0}}>{label}</div>
+              {description && (
+                <div style={{color: '#6B7280', fontSize: 10, lineHeight: 1.3}}>
+                  {description}
+                </div>
+              )}
+            </div>
           </div>
         );
       })}
