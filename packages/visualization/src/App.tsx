@@ -12,13 +12,24 @@ import {Legend} from './Legend.tsx';
 
 const mockResult: AnalysisResult = {
   nodes: [
+    // ── Tier 0 ──────────────────────────────────────────────
+    {
+      id: 'toplevel',
+      functionName: 'top-level scope',
+      filePath: 'example.ts',
+      lineRange: [60, 60],
+      promiseState: 'neutral',
+      pathConditions: {resolve: [], reject: []},
+      position: {x: 560, y: -160},
+    },
+
     // ── Tier 1 ──────────────────────────────────────────────
     {
       id: 'main',
       functionName: 'main',
       filePath: 'example.ts',
       lineRange: [44, 58],
-      promiseState: 'neutral',
+      promiseState: 'unhandled',           // was 'neutral'
       pathConditions: {resolve: [], reject: []},
       position: {x: 560, y: 0},
     },
@@ -153,6 +164,9 @@ const mockResult: AnalysisResult = {
   ],
 
   edges: [
+    // ── top-level → main ─────────────────────────────────────
+    {id: 'e_toplevel_main', source: 'toplevel', target: 'main'},
+
     // ── main → tier 2 ────────────────────────────────────────
     {id: 'e_main_auth',   source: 'main', target: 'call_authorizeAction'},
     {id: 'e_main_lup7',   source: 'main', target: 'call_loadUserProfile_7'},

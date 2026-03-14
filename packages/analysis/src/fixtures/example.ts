@@ -99,4 +99,4 @@ async function main() {
   notifyUser(1, "Your session is expiring");
 }
 
-// main().catch((e) => console.error("Main error:", e));
+main();
