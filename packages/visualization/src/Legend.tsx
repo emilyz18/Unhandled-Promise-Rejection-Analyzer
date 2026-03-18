@@ -7,15 +7,15 @@ const stateStyles: Record<string, StateStyle> = {
   unhandled:           {background: '#FED1D1', border: '#DC2626', color: '#7F1D1D'},
   unobserved:          {background: '#FAEEDA', border: '#BA7517', color: '#412402'},
 //   resolve:             {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
-  reject:              {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
+  rejected:              {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
 };
 
 export function Legend() {
   const legendItems: {label: string; key: keyof typeof stateStyles; description?: string}[] = [
-    {label: 'neutral', key: 'neutral'},
+    {label: 'neutral', key: 'neutral', description: 'No promise issues'},
     {label: 'unhandled', key: 'unhandled', description: 'A promise is created but its result is ignored'},
     {label: 'unobserved', key: 'unobserved', description: 'A promise is created but never awaited or chained'},
-    {label: 'reject', key: 'reject'},
+    {label: 'rejected', key: 'rejected'},
   ];
 
   return (

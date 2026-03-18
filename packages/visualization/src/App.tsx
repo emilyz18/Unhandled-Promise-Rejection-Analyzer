@@ -101,7 +101,7 @@ const mockResult: AnalysisResult = {
       lineRange: [19, 19],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 660, y: 360},
+      position: {x: 670, y: 360},
     },
     {
       id: 'call_fetchPerms_2',
@@ -121,7 +121,7 @@ const mockResult: AnalysisResult = {
       lineRange: [46, 46],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 1060, y: 360},
+      position: {x: 1080, y: 360},
     },
     {
       id: 'call_fetchPerms_3',
@@ -139,7 +139,7 @@ const mockResult: AnalysisResult = {
       functionName: 'throw Error',
       filePath: 'example.ts',
       lineRange: [4, 4],
-      promiseState: 'reject',
+      promiseState: 'rejected',
       pathConditions: {resolve: [], reject: ['id <= 0']},
       position: {x: 440, y: 580},
     },
@@ -148,7 +148,7 @@ const mockResult: AnalysisResult = {
       functionName: 'throw Error',
       filePath: 'example.ts',
       lineRange: [9, 9],
-      promiseState: 'reject',
+      promiseState: 'rejected',
       pathConditions: {resolve: [], reject: ['userId > 1000']},
       position: {x: 770, y: 580},
     },
@@ -157,7 +157,7 @@ const mockResult: AnalysisResult = {
       functionName: 'reject(err)',
       filePath: 'example.ts',
       lineRange: [15, 15],
-      promiseState: 'reject',
+      promiseState: 'rejected',
       pathConditions: {resolve: [], reject: ['!action']},
       position: {x: 220, y: 580},
     },
@@ -206,23 +206,23 @@ type StateStyle = {background: string; border: string; color: string};
 
 const stateStyles: Record<string, StateStyle> = {
   neutral:             {background: '#f9fafb', border: '#9ca3af', color: '#111827'},
-  handled:             {background: '#9FE1CB', border: '#0F6E56', color: '#04342C'},
-  handled_propagated:  {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
+  // handled:             {background: '#9FE1CB', border: '#0F6E56', color: '#04342C'},
+  // handled_propagated:  {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
   unhandled:           {background: '#FED1D1', border: '#DC2626', color: '#7F1D1D'},
   unobserved:          {background: '#FAEEDA', border: '#BA7517', color: '#412402'},
-  resolve:             {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
-  reject:              {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
+  // resolved:            {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
+  rejected:            {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
 };
 
-const edgeColors: Record<string, string> = {
-  neutral:             '#9ca3af',
-  handled:             '#0F6E56',
-  handled_propagated:  '#0F6E56',
-  unhandled:           '#DC2626',
-  unobserved:          '#BA7517',
-  resolve:             '#0F6E56',
-  reject:              '#A32D2D',
-};
+// const edgeColors: Record<string, string> = {
+//   neutral:             '#9ca3af',
+//   handled:             '#0F6E56',
+//   handled_propagated:  '#0F6E56',
+//   unhandled:           '#DC2626',
+//   unobserved:          '#BA7517',
+//   resolve:             '#0F6E56',
+//   reject:              '#A32D2D',
+// };
 
 // ── Converters ───────────────────────────────────────────────────────────────
 
@@ -230,12 +230,15 @@ function toFlowNodes(result: AnalysisResult): Node[] {
   return result.nodes.map(n => {
     const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
 
-    const lines: string[] = [n.functionName, `[${n.promiseState}]`];
+    const lines: string[] = [n.functionName];
     if (n.ifCondition) lines.push(n.ifCondition);
     if (n.pathConditions.resolve.length)
       lines.push(`resolve: ${n.pathConditions.resolve.join(', ')}`);
     if (n.pathConditions.reject.length)
       lines.push(`reject: ${n.pathConditions.reject.join(', ')}`);
+
+    const maxLineChars = Math.max(...lines.map(l => l.length));
+    const widthCh = Math.max(maxLineChars + 4, 18);
 
     return {
       id: n.id,
@@ -250,7 +253,7 @@ function toFlowNodes(result: AnalysisResult): Node[] {
         fontFamily: 'monospace',
         fontSize: 11,
         whiteSpace: 'pre-wrap' as const,
-        width: 180,
+        width: `${widthCh}ch`,
         lineHeight: 1.5,
       },
     };

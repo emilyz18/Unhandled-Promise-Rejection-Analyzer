@@ -22,7 +22,7 @@ pnpm build      # Build all packages for production
 pnpm typecheck  # Type-check all packages
 ```
 
-`pnpm analyze` runs the analyzer against `packages/analysis/src/fixtures/simple.ts` and prints a JSON result containing nodes (functions) and edges (calls) with their promise-handling status.
+`pnpm analyze` runs the analyzer against `packages/analysis/src/fixtures/example.ts` and prints a JSON result containing nodes (functions) and edges (calls) with their promise-handling status.
 
 `pnpm dev` opens a React app at `localhost:5173` that renders the call graph using [React Flow](https://reactflow.dev) with pan, zoom, and animated edges.
 
@@ -35,7 +35,7 @@ packages/
   types.ts            Shared IR schema (GraphNode, GraphEdge, AnalysisResult)
   analysis/src/
     index.ts           Core analysis — AST traversal, promise detection, IR output
-    fixtures/simple.ts Sample TypeScript file used as analysis input
+    fixtures/example.ts Sample TypeScript file used as analysis input
   visualization/src/
     App.tsx            React Flow graph with color-coded nodes and animated edges
     main.tsx           React entry point
