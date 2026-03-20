@@ -168,3 +168,53 @@ function mainUnresolvedThen() {
 - Currently have a simple example input. Work on coming up with 1 or 2 good examples of the input, and also generate the visualization for those examples
 - We currently have a hardcoded implementation checking for handled/unhandled promises for the async/await syntax, we need to ensure that this works for arbitrary files with basic control flow (ignoring loops for now) and do the same for the promise syntax
 - Currently the visualization is hard-coded. We plan to add the implementation to bridge between the analysis and the visualization
+
+---
+
+# Checkin 4
+
+## Status of Implementation So Far
+
+We have finalized what the visualization component will look like, and decided on the components we will analyze. 
+
+![Example 3 Graph](img/example3.jpg)
+
+We are currently working on a basic working version of our project that will work from end to end (from the input file to the call graph). This is currently in progress, planning to be done on March 21 (Sunday).
+
+## Plans for Final User Study
+
+User studies will be conducted next week - Kyaw and Brian
+
+Before the user study, we plan to have a command line version of the project working.
+
+## Planned Timeline for the Remaining Days
+
+- Working end to end flow in browser (by March 21)
+- Come up with ~2 other examples of the input (Roughly by March 21)
+- Work on more detailed analysis (By next week's check-in):
+  - Observation detection
+  - Handling detection
+- Work on call graph to populate the node with more detail (By next week's check-in)
+- Allowing users to choose functions to generate the graph (By next week's check-in)
+
+## Progress Against the Timeline
+
+### Goals that we have finished/are in progress from Check-in 2
+
+- Created mockup of how our project is planned to operate, including the visualization (done)
+- Rough scaffolding (in progress)
+
+### Goals that need to be done
+
+- Items in the planned timeline (Done by Check-in 5)
+
+### Revisions to Check-in 5 Goals
+
+No major changes to Check-in 5 goals
+
+## TA Feedback
+
+- Want line numbers in either nodes/edges
+  - E.g. if we call same function twice in main, those presumably should be different edges in the call graph, so we want to differentiate the first and second
+- It would be fine to leave out the things we considered out of scope, specifically 3,4,5. 2 would be good to have from a user perspective but not required. 1 isn't really useful without having 2.
+- Having end-to-end tests could be useful for TAs to prove that our data structure is verified
