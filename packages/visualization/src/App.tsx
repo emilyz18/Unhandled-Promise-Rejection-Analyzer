@@ -99,7 +99,7 @@ const NODE_LABEL_MIN_WIDTH = 18;
 const FONT_MONO = 'monospace';
 const tsExtensions = [javascript({typescript: true, jsx: true})];
 
-// Root node's top-left position (fallback when nodes lack precomputed layout)
+// Root anchor for tree layout (passed to toFlowNodes)
 const rootAnchor = {x: 560, y: -160};
 
 // ── Theme toggle button ──────────────────────────────────────────────────────
