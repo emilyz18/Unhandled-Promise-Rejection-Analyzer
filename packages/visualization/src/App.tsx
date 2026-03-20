@@ -99,6 +99,9 @@ const NODE_LABEL_MIN_WIDTH = 18;
 const FONT_MONO = 'monospace';
 const tsExtensions = [javascript({typescript: true, jsx: true})];
 
+// Root node's top-left position (fallback when nodes lack precomputed layout)
+const rootAnchor = {x: 560, y: -160};
+
 // ── Theme toggle button ──────────────────────────────────────────────────────
 
 function ThemeToggle({
@@ -132,7 +135,14 @@ function ThemeToggle({
 
 // ── Converters ───────────────────────────────────────────────────────────────
 
-function toFlowNodes(result: AnalysisResult, t: typeof tokens.light): Node[] {
+function toFlowNodes(
+  result: AnalysisResult,
+  t: typeof tokens.light,
+  rootAnchorTopLeft: {x: number; y: number},
+): Node[] {
+  type XY = {x: number; y: number};
+  type EdgeT = (typeof result.edges)[number];
+
   const stateStyles = {
     neutral: {
       background: t.nodeNeutralBg,
@@ -156,9 +166,32 @@ function toFlowNodes(result: AnalysisResult, t: typeof tokens.light): Node[] {
     },
   } as Record<string, {background: string; border: string; color: string}>;
 
-  return result.nodes.map(n => {
-    const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
+  const nodeById = new Map(result.nodes.map(n => [n.id, n]));
 
+  // Collect the incoming and outgoing edges for each node.
+  const incoming = new Map<string, EdgeT[]>();
+  const outgoing = new Map<string, EdgeT[]>();
+  for (const n of result.nodes) {
+    incoming.set(n.id, []);
+    outgoing.set(n.id, []);
+  }
+  for (const e of result.edges) {
+    incoming.get(e.target)!.push(e);
+    outgoing.get(e.source)!.push(e);
+  }
+
+  // Root = node with no incoming edges (graph entrypoint).
+  const roots = result.nodes.filter(n => (incoming.get(n.id)?.length ?? 0) === 0);
+  const rootId =
+    roots.sort((a, b) => a.lineRange[0] - b.lineRange[0])[0]?.id ?? result.nodes[0]?.id;
+
+  // Precompute labels and an estimated width for each node so we can lay out centers.
+  const nodeMeta = new Map<
+    string,
+    {lines: string[]; widthCh: number}
+  >();
+
+  for (const n of result.nodes) {
     const lines: string[] = [n.functionName];
     if (n.ifCondition) lines.push(n.ifCondition);
     if (n.pathConditions.resolve.length)
@@ -171,11 +204,177 @@ function toFlowNodes(result: AnalysisResult, t: typeof tokens.light): Node[] {
       maxLineChars + NODE_LABEL_PADDING,
       NODE_LABEL_MIN_WIDTH,
     );
+    nodeMeta.set(n.id, {lines, widthCh});
+  }
 
+  const yStep = 160;
+  const xUnit = 220; // Base horizontal spacing (in React Flow px units).
+  const overlapGapPx = 40; // Minimum horizontal gap between neighboring nodes (React Flow px).
+  const charPx = 7; // Rough estimate of monospace `ch` width at fontSize=11.
+
+  // Depth by shortest path from root (for consistent vertical tiers).
+  const depth = new Map<string, number>();
+  if (rootId) {
+    depth.set(rootId, 0);
+    const q: string[] = [rootId];
+    while (q.length) {
+      const u = q.shift()!;
+      const du = depth.get(u)!;
+      // Traverse the outgoing edges of the current node.
+      for (const e of outgoing.get(u) ?? []) {
+        const v = e.target;
+        const dv = du + 1;
+        if (!depth.has(v) || dv < (depth.get(v) ?? Number.POSITIVE_INFINITY)) {
+          depth.set(v, dv);
+          q.push(v);
+        }
+      }
+    }
+  }
+
+  // Choose a primary parent per node so the graph behaves like a rooted tree for x layout.
+  const primaryParent = new Map<string, string | null>();
+  primaryParent.set(rootId ?? '', null);
+
+  const primaryChildren = new Map<string, string[]>();
+  for (const n of result.nodes) primaryChildren.set(n.id, []);
+
+  // Choose a primary parent per node so the graph behaves like a rooted tree for x layout.
+  for (const n of result.nodes) {
+    if (!rootId || n.id === rootId) continue;
+    const incEdges = incoming.get(n.id) ?? [];
+    if (!incEdges.length) continue;
+
+    const primary = incEdges
+      .map(e => e.source)
+      .sort((a, b) => {
+        const na = nodeById.get(a)!;
+        const nb = nodeById.get(b)!;
+        return na.lineRange[0] - nb.lineRange[0] || a.localeCompare(b);
+      })[0]!;
+
+    primaryParent.set(n.id, primary);
+    primaryChildren.get(primary)!.push(n.id);
+  }
+
+  // Order primary children deterministically.
+  for (const [u, children] of primaryChildren.entries()) {
+    children.sort((a, b) => nodeById.get(a)!.lineRange[0] - nodeById.get(b)!.lineRange[0]);
+    primaryChildren.set(u, children);
+  }
+
+  // Compute the number of leaf nodes for each node.
+  const leafCountMemo = new Map<string, number>();
+  const leafCount = (id: string): number => {
+    const cached = leafCountMemo.get(id);
+    if (cached != null) return cached;
+    const kids = primaryChildren.get(id) ?? [];
+    if (kids.length === 0) {
+      leafCountMemo.set(id, 1);
+      return 1;
+    }
+    const sum = kids.reduce((acc, k) => acc + leafCount(k), 0);
+    leafCountMemo.set(id, sum);
+    return sum;
+  };
+
+  // Layout in terms of React Flow top-left coordinates.
+  const xById = new Map<string, number>();
+  if (rootId) {
+    xById.set(rootId, rootAnchorTopLeft.x);
+  }
+
+  // Layout the nodes horizontally.
+  const layoutX = (id: string) => {
+    const parentX = xById.get(id);
+    if (parentX == null) return;
+
+    const children = primaryChildren.get(id) ?? [];
+    if (!children.length) return;
+
+    // Compute the total number of leaf nodes for the children.
+    const total = children.reduce((acc, c) => acc + leafCount(c), 0);
+    let running = 0;
+    for (const c of children) {
+      const w = leafCount(c);
+      const childCenter =
+        parentX + (running + w / 2 - total / 2) * xUnit;
+      running += w;
+      xById.set(c, childCenter);
+      layoutX(c);
+    }
+  };
+
+  if (rootId) layoutX(rootId);
+
+  // For merge nodes (multiple incoming edges), average their incoming parents' centers.
+  for (const n of result.nodes) {
+    const inc = incoming.get(n.id) ?? [];
+    if (inc.length <= 1) continue;
+
+    const parents = [...new Set(inc.map(e => e.source))];
+    const parentXs = parents.filter(p => xById.has(p)).map(p => xById.get(p)!);
+    if (!parentXs.length) continue;
+
+    const avg = parentXs.reduce((a, b) => a + b, 0) / parentXs.length;
+    xById.set(n.id, avg);
+  }
+
+  const fallbackX = rootAnchorTopLeft.x;
+
+  // Compute the position of each node.
+  const positionById = new Map<string, XY>();
+  for (const n of result.nodes) {
+    const d = depth.get(n.id) ?? 999;
+    const cX = xById.get(n.id) ?? fallbackX;
+    positionById.set(n.id, {
+      x: cX,
+      y: rootAnchorTopLeft.y + d * yStep,
+    });
+  }
+
+  // Resolve any accidental overlaps within each vertical tier by pushing nodes apart on the X axis.
+  // This is a lightweight deterministic layout stabilizer for small graphs.
+  const nodesByDepth = new Map<number, string[]>();
+  for (const n of result.nodes) {
+    const d = depth.get(n.id) ?? 999;
+    const arr = nodesByDepth.get(d) ?? [];
+    arr.push(n.id);
+    nodesByDepth.set(d, arr);
+  }
+
+  for (const [_d, ids] of nodesByDepth.entries()) {
+    const tier = ids
+      .map(id => {
+        const pos = positionById.get(id);
+        const meta = nodeMeta.get(id)!;
+        const widthPx = meta.widthCh * charPx;
+        return {id, pos: pos!, widthPx};
+      })
+      // Sort by current X so we can sweep and push to the right.
+      .sort((a, b) => a.pos.x - b.pos.x);
+
+    let prevRight = -Infinity;
+
+    // Push nodes to the right to avoid overlaps.
+    for (const item of tier) {
+      const left = item.pos.x;
+      const desiredLeft = prevRight + overlapGapPx;
+      if (left < desiredLeft) {
+        const shift = desiredLeft - left;
+        item.pos.x += shift;
+      }
+      prevRight = item.pos.x + item.widthPx;
+    }
+  }
+
+  return result.nodes.map(n => {
+    const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
+    const meta = nodeMeta.get(n.id)!;
     return {
       id: n.id,
-      position: n.position ?? {x: 0, y: 0},
-      data: {label: lines.join('\n')},
+      position: n.position ?? positionById.get(n.id)!,
+      data: {label: meta.lines.join('\n')},
       style: {
         background: s.background,
         border: `1.5px solid ${s.border}`,
@@ -185,7 +384,7 @@ function toFlowNodes(result: AnalysisResult, t: typeof tokens.light): Node[] {
         fontFamily: FONT_MONO,
         fontSize: 11,
         whiteSpace: 'pre-wrap' as const,
-        width: `${widthCh}ch`,
+        width: `${meta.widthCh}ch`,
         lineHeight: 1.5,
       },
     };
@@ -451,7 +650,7 @@ function AppInner() {
       {/* ── Graph panel ──────────────────────────────────────────── */}
       <div style={{flex: 1, position: 'relative'}}>
         <ReactFlow
-          nodes={result ? toFlowNodes(result, t) : []}
+          nodes={result ? toFlowNodes(result, t, rootAnchor) : []}
           edges={result ? toFlowEdges(result, t) : []}
           fitView
           fitViewOptions={{padding: FIT_VIEW_PADDING}}
