@@ -3,6 +3,47 @@ import type {AnalysisResult, GraphNode, GraphEdge} from '../../types.ts';
 import path from 'node:path';
 import fs from 'node:fs';
 
+/**
+ * Walk up the .then()/.catch() chain from a call expression.
+ * Returns whether the call is chained (observed) and whether
+ */
+function getPromiseChainInfo(call: Node): {
+  isChained: boolean;
+  hasErrorHandler: boolean;
+} {
+  let current: Node = call;
+  let isChained = false;
+  let hasErrorHandler = false;
+
+  while (true) {
+    const parent = current.getParent();
+    if (!parent || !Node.isPropertyAccessExpression(parent)) break;
+
+    const propName = parent.getName();
+    if (propName !== 'then' && propName !== 'catch' && propName !== 'finally')
+      break;
+
+    const chainCall = parent.getParent();
+    if (!chainCall || !Node.isCallExpression(chainCall)) break;
+
+    if (propName === 'then') {
+      isChained = true;
+      // .then(success, error) — two-arg form handles rejections
+      if (chainCall.getArguments().length >= 2) {
+        hasErrorHandler = true;
+      }
+    } else if (propName === 'catch') {
+      isChained = true;
+      hasErrorHandler = true;
+    }
+    // .finally() continues the chain but doesn't handle rejections
+
+    current = chainCall;
+  }
+
+  return {isChained, hasErrorHandler};
+}
+
 function isInsideTryBlock(node: Node): boolean {
   let current = node.getParent();
   while (current) {
@@ -74,15 +115,22 @@ export function analyzeSource(
       if (nodes.some(n => n.id === `func_${calleeName}`)) {
         const parent = call.getParent();
         const isAwaited = parent && Node.isAwaitExpression(parent);
-        const handled = isAwaited ? isInsideTryBlock(parent) : false;
+        const chain = getPromiseChainInfo(call);
+        const isObserved = !!isAwaited || chain.isChained;
 
         const line = call.getStartLineNumber();
-        const observation = isAwaited ? 'observed' : 'unobserved';
-        const handling = isAwaited
-          ? handled
-            ? 'handled'
-            : 'unhandled'
-          : 'n/a';
+        const observation: GraphEdge['observation'] = isObserved
+          ? 'observed'
+          : 'unobserved';
+
+        let handling: GraphEdge['handling'];
+        if (!isObserved) {
+          handling = 'n/a';
+        } else if (isAwaited) {
+          handling = isInsideTryBlock(parent) ? 'handled' : 'unhandled';
+        } else {
+          handling = chain.hasErrorHandler ? 'handled' : 'unhandled';
+        }
 
         edges.push({
           id: `edge_${callerName}_${calleeName}_${line}`,
