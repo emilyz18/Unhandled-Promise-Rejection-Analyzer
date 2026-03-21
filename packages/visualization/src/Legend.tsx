@@ -4,9 +4,24 @@ export function Legend({theme}: {theme: Theme}) {
   const t = tokens[theme];
 
   const legendItems = [
-    {label: 'neutral', bg: t.nodeNeutralBg, border: t.nodeNeutralBorder, description: 'No promise issues'},
-    {label: 'unhandled', bg: t.nodeUnhandledBg, border: t.nodeUnhandledBorder, description: 'A promise is created but its result is ignored'},
-    {label: 'unobserved', bg: t.nodeUnobservedBg, border: t.nodeUnobservedBorder, description: 'A promise is created but never awaited or chained'},
+    {
+      label: 'neutral',
+      bg: t.nodeNeutralBg,
+      border: t.nodeNeutralBorder,
+      description: 'No promise issues',
+    },
+    {
+      label: 'unhandled',
+      bg: t.nodeUnhandledBg,
+      border: t.nodeUnhandledBorder,
+      description: 'A promise is created but its result is ignored',
+    },
+    {
+      label: 'unobserved',
+      bg: t.nodeUnobservedBg,
+      border: t.nodeUnobservedBorder,
+      description: 'A promise is created but never awaited or chained',
+    },
     {label: 'rejected', bg: t.nodeRejectedBg, border: t.nodeRejectedBorder},
   ] as const;
 
@@ -52,7 +67,11 @@ export function Legend({theme}: {theme: Theme}) {
             }}
           />
           <div>
-            <div style={{color: t.textMuted, marginBottom: 'description' in item && item.description ? 2 : 0}}>
+            <div
+              style={{
+                color: t.textMuted,
+                marginBottom: 'description' in item && item.description ? 2 : 0,
+              }}>
               {item.label}
             </div>
             {'description' in item && item.description && (

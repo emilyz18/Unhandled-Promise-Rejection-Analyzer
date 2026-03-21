@@ -93,7 +93,15 @@ const tsExtensions = [javascript({typescript: true, jsx: true})];
 
 // ── Theme toggle button ──────────────────────────────────────────────────────
 
-function ThemeToggle({theme, onToggle, t}: {theme: Theme; onToggle: () => void; t: typeof tokens.light}) {
+function ThemeToggle({
+  theme,
+  onToggle,
+  t,
+}: {
+  theme: Theme;
+  onToggle: () => void;
+  t: typeof tokens.light;
+}) {
   return (
     <button
       onClick={onToggle}
@@ -118,10 +126,26 @@ function ThemeToggle({theme, onToggle, t}: {theme: Theme; onToggle: () => void; 
 
 function toFlowNodes(result: AnalysisResult, t: typeof tokens.light): Node[] {
   const stateStyles = {
-    neutral:    {background: t.nodeNeutralBg, border: t.nodeNeutralBorder, color: t.nodeNeutralText},
-    unhandled:  {background: t.nodeUnhandledBg, border: t.nodeUnhandledBorder, color: t.nodeUnhandledText},
-    unobserved: {background: t.nodeUnobservedBg, border: t.nodeUnobservedBorder, color: t.nodeUnobservedText},
-    rejected:   {background: t.nodeRejectedBg, border: t.nodeRejectedBorder, color: t.nodeRejectedText},
+    neutral: {
+      background: t.nodeNeutralBg,
+      border: t.nodeNeutralBorder,
+      color: t.nodeNeutralText,
+    },
+    unhandled: {
+      background: t.nodeUnhandledBg,
+      border: t.nodeUnhandledBorder,
+      color: t.nodeUnhandledText,
+    },
+    unobserved: {
+      background: t.nodeUnobservedBg,
+      border: t.nodeUnobservedBorder,
+      color: t.nodeUnobservedText,
+    },
+    rejected: {
+      background: t.nodeRejectedBg,
+      border: t.nodeRejectedBorder,
+      color: t.nodeRejectedText,
+    },
   } as Record<string, {background: string; border: string; color: string}>;
 
   return result.nodes.map(n => {
@@ -189,7 +213,10 @@ function AppInner() {
   const {fitView} = useReactFlow();
 
   const t = tokens[theme];
-  const toggleTheme = useCallback(() => setTheme(prev => (prev === 'light' ? 'dark' : 'light')), []);
+  const toggleTheme = useCallback(
+    () => setTheme(prev => (prev === 'light' ? 'dark' : 'light')),
+    [],
+  );
 
   // ── Resize drag handling ──────────────────────────────────────────────
 
@@ -259,7 +286,13 @@ function AppInner() {
   );
 
   return (
-    <div style={{display: 'flex', width: '100%', height: '100%', background: t.bg}}>
+    <div
+      style={{
+        display: 'flex',
+        width: '100%',
+        height: '100%',
+        background: t.bg,
+      }}>
       {/* ── Editor panel ─────────────────────────────────────────── */}
       <div
         style={{
@@ -395,9 +428,7 @@ function AppInner() {
             borderRight: `1px solid ${t.border}`,
             zIndex: 10,
           }}
-          onMouseEnter={e =>
-            (e.currentTarget.style.background = t.border)
-          }
+          onMouseEnter={e => (e.currentTarget.style.background = t.border)}
           onMouseLeave={e =>
             (e.currentTarget.style.background = dragging
               ? t.border
