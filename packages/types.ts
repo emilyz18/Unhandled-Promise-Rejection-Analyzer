@@ -17,6 +17,7 @@ export interface GraphNode {
   };
 
   // Optional metadata
+  position?: {x: number; y: number};
   ifCondition?: string;
 }
 
@@ -25,6 +26,9 @@ export interface GraphEdge {
   source: string; // node id
   target: string; // node id
   label?: string;
+  line?: number;
+  observation?: 'observed' | 'unobserved';
+  handling?: 'handled' | 'unhandled' | 'n/a';
 }
 
 export interface AnalysisResult {

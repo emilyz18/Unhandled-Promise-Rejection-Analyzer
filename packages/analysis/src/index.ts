@@ -1,7 +1,47 @@
 import {Project, SyntaxKind, Node} from 'ts-morph';
 import type {AnalysisResult, GraphNode, GraphEdge} from '../../types.ts';
 import path from 'node:path';
+import fs from 'node:fs';
 
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Walk up the .then()/.catch() chain from a call expression. */
+function getPromiseChainInfo(call: Node): {
+  isChained: boolean;
+  hasErrorHandler: boolean;
+} {
+  let current: Node = call;
+  let isChained = false;
+  let hasErrorHandler = false;
+
+  while (true) {
+    const parent = current.getParent();
+    if (!parent || !Node.isPropertyAccessExpression(parent)) break;
+
+    const propName = parent.getName();
+    if (propName !== 'then' && propName !== 'catch' && propName !== 'finally')
+      break;
+
+    const chainCall = parent.getParent();
+    if (!chainCall || !Node.isCallExpression(chainCall)) break;
+
+    if (propName === 'then') {
+      isChained = true;
+      if (chainCall.getArguments().length >= 2) {
+        hasErrorHandler = true;
+      }
+    } else if (propName === 'catch') {
+      isChained = true;
+      hasErrorHandler = true;
+    }
+
+    current = chainCall;
+  }
+
+  return {isChained, hasErrorHandler};
+}
+
+/** Check whether a node is inside a try block's body. */
 function isInsideTryBlock(node: Node): boolean {
   let current = node.getParent();
   while (current) {
@@ -19,73 +59,180 @@ function isInsideTryBlock(node: Node): boolean {
   return false;
 }
 
-export function analyzeFile(filePath: string): AnalysisResult {
-  const project = new Project();
-  const sourceFile = project.addSourceFileAtPath(filePath);
+/** Check if a function returns a Promise (async or explicit return type). */
+function returnsPromise(func: Node): boolean {
+  if (Node.isFunctionDeclaration(func) && func.isAsync()) return true;
+  if (Node.isFunctionDeclaration(func)) {
+    const rt = func.getReturnTypeNode()?.getText();
+    if (rt?.includes('Promise')) return true;
+  }
+  // Check for `return new Promise(...)` in body
+  return func
+    .getDescendantsOfKind(SyntaxKind.NewExpression)
+    .some(n => n.getExpression().getText() === 'Promise');
+}
+
+/**
+ * Get call expressions directly in a function body.
+ * Skips nested function/arrow scopes so calls inside .then() callbacks etc.
+ * are not included as siblings.
+ */
+function getDirectCalls(container: Node): Node[] {
+  const calls: Node[] = [];
+  container.forEachDescendant((node, traversal) => {
+    if (
+      Node.isArrowFunction(node) ||
+      Node.isFunctionExpression(node) ||
+      Node.isFunctionDeclaration(node)
+    ) {
+      traversal.skip();
+      return;
+    }
+    if (Node.isCallExpression(node)) {
+      calls.push(node);
+    }
+  });
+  return calls;
+}
+
+// ── Core analysis ────────────────────────────────────────────────────────────
+
+export function analyzeSource(
+  code: string,
+  fileName: string = 'input.ts',
+): AnalysisResult {
+  const project = new Project({useInMemoryFileSystem: true});
+  const sourceFile = project.createSourceFile(fileName, code);
+
+  // Collect all function declarations by name
+  const funcMap = new Map<string, Node>();
+  for (const func of sourceFile.getFunctions()) {
+    const name = func.getName();
+    if (name) funcMap.set(name, func);
+  }
 
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
-  const fileName = path.basename(filePath);
+  let counter = 0;
+  const nextId = () => `n${counter++}`;
 
-  // Extract all function declarations as nodes
-  for (const func of sourceFile.getFunctions()) {
-    const name = func.getName() || 'anonymous';
-    const startLine = func.getStartLineNumber();
-    const endLine = func.getEndLineNumber();
-    const isAsync = func.isAsync();
+  // ── Entry point detection ──────────────────────────────────────────────
 
-    let promiseState: GraphNode['promiseState'] = 'resolved';
+  // Find top-level expression statements that call known functions (e.g. `main()`)
+  let hasEntryPoint = false;
+  for (const stmt of sourceFile.getStatements()) {
+    if (!Node.isExpressionStatement(stmt)) continue;
+    const expr = stmt.getExpression();
+    if (!Node.isCallExpression(expr)) continue;
 
-    if (isAsync) {
-      const awaitExprs = func.getDescendantsOfKind(SyntaxKind.AwaitExpression);
-      const hasThrow =
-        func.getDescendantsOfKind(SyntaxKind.ThrowStatement).length > 0;
+    const calleeName = expr.getExpression().getText();
+    const func = funcMap.get(calleeName);
+    if (!func) continue;
 
-      if (awaitExprs.length > 0) {
-        // Caller perspective: are all awaits inside try/catch?
-        const hasUnhandledAwait = awaitExprs.some(
-          expr => !isInsideTryBlock(expr),
-        );
-        promiseState = hasUnhandledAwait ? 'unhandled' : 'handled';
-      } else if (hasThrow) {
-        // Async function that can throw but has no awaits — potential rejection source
-        promiseState = 'unresolved';
-      }
-    }
+    hasEntryPoint = true;
+    const rootId = nextId();
+    const args = expr
+      .getArguments()
+      .map(a => a.getText())
+      .join(', ');
 
     nodes.push({
-      id: `func_${name}`,
-      functionName: name,
+      id: rootId,
+      functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
       filePath: fileName,
-      lineRange: [startLine, endLine],
-      promiseState,
+      lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
+      promiseState: 'neutral',
       pathConditions: {resolve: [], reject: []},
     });
+
+    expandFunction(rootId, func, new Set([calleeName]));
   }
 
-  // Extract call expressions to build edges
-  for (const func of sourceFile.getFunctions()) {
-    const callerName = func.getName() || 'anonymous';
-    for (const call of func.getDescendantsOfKind(SyntaxKind.CallExpression)) {
-      const calleeName = call.getExpression().getText();
-      if (nodes.some(n => n.id === `func_${calleeName}`)) {
-        const parent = call.getParent();
-        const isAwaited = parent && Node.isAwaitExpression(parent);
-        const handled = isAwaited ? isInsideTryBlock(parent) : false;
+  // Fallback: if no top-level calls, use all functions as roots
+  if (!hasEntryPoint) {
+    for (const [name, func] of funcMap) {
+      const rootId = nextId();
+      nodes.push({
+        id: rootId,
+        functionName: name,
+        filePath: fileName,
+        lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
+        promiseState: 'neutral',
+        pathConditions: {resolve: [], reject: []},
+      });
+      expandFunction(rootId, func, new Set([name]));
+    }
+  }
 
-        edges.push({
-          id: `edge_${callerName}_${calleeName}_${call.getStartLineNumber()}`,
-          source: `func_${callerName}`,
-          target: `func_${calleeName}`,
-          label: `line ${call.getStartLineNumber()} (${
-            handled ? 'handled' : 'unhandled'
-          })`,
-        });
+  // ── Recursive tree builder ─────────────────────────────────────────────
+
+  function expandFunction(parentId: string, func: Node, visited: Set<string>) {
+    const calls = getDirectCalls(func);
+
+    for (const call of calls) {
+      if (!Node.isCallExpression(call)) continue;
+
+      const calleeName = call.getExpression().getText();
+      if (!funcMap.has(calleeName)) continue;
+
+      const calleeFunc = funcMap.get(calleeName)!;
+      const nodeId = nextId();
+      const line = call.getStartLineNumber();
+      const args = call
+        .getArguments()
+        .map(a => a.getText())
+        .join(', ');
+
+      // ── Determine promise status for this call site ──
+      const callParent = call.getParent();
+      const isAwaited = callParent && Node.isAwaitExpression(callParent);
+      const chain = getPromiseChainInfo(call);
+      const isObserved = !!isAwaited || chain.isChained;
+      const isPromise = returnsPromise(calleeFunc);
+
+      let promiseState: GraphNode['promiseState'];
+      if (!isPromise) {
+        promiseState = 'neutral';
+      } else if (!isObserved) {
+        promiseState = 'unobserved';
+      } else if (isAwaited) {
+        promiseState = isInsideTryBlock(callParent) ? 'handled' : 'unhandled';
+      } else {
+        promiseState = chain.hasErrorHandler ? 'handled' : 'unhandled';
+      }
+
+      nodes.push({
+        id: nodeId,
+        functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
+        filePath: fileName,
+        lineRange: [line, line],
+        promiseState,
+        pathConditions: {resolve: [], reject: []},
+      });
+
+      edges.push({
+        id: `e_${parentId}_${nodeId}`,
+        source: parentId,
+        target: nodeId,
+      });
+
+      // Recurse into callee if not already on this path (cycle prevention)
+      if (!visited.has(calleeName)) {
+        const pathVisited = new Set(visited);
+        pathVisited.add(calleeName);
+        expandFunction(nodeId, calleeFunc, pathVisited);
       }
     }
   }
 
   return {nodes, edges};
+}
+
+// ── File wrapper + CLI ───────────────────────────────────────────────────────
+
+export function analyzeFile(filePath: string): AnalysisResult {
+  const code = fs.readFileSync(filePath, 'utf-8');
+  return analyzeSource(code, path.basename(filePath));
 }
 
 // CLI entry point

@@ -1,32 +1,41 @@
-type StateStyle = {background: string; border: string; color: string};
+import {type Theme, tokens} from './theme.ts';
 
-const stateStyles: Record<string, StateStyle> = {
-  neutral:             {background: '#f9fafb', border: '#9ca3af', color: '#111827'},
-//   handled:             {background: '#9FE1CB', border: '#0F6E56', color: '#04342C'},
-//   handled_propagated:  {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
-  unhandled:           {background: '#FED1D1', border: '#DC2626', color: '#7F1D1D'},
-  unobserved:          {background: '#FAEEDA', border: '#BA7517', color: '#412402'},
-//   resolve:             {background: '#E1F5EE', border: '#0F6E56', color: '#085041'},
-  rejected:              {background: '#FCEBEB', border: '#A32D2D', color: '#501313'},
-};
+const FONT_MONO = 'monospace';
 
-export function Legend() {
-  const legendItems: {label: string; key: keyof typeof stateStyles; description?: string}[] = [
-    {label: 'neutral', key: 'neutral', description: 'No promise issues'},
-    {label: 'unhandled', key: 'unhandled', description: 'A promise is created but its result is ignored'},
-    {label: 'unobserved', key: 'unobserved', description: 'A promise is created but never awaited or chained'},
-    {label: 'rejected', key: 'rejected'},
-  ];
+export function Legend({theme}: {theme: Theme}) {
+  const t = tokens[theme];
+
+  const legendItems = [
+    {
+      label: 'neutral',
+      bg: t.nodeNeutralBg,
+      border: t.nodeNeutralBorder,
+      description: 'No promise issues',
+    },
+    {
+      label: 'unhandled',
+      bg: t.nodeUnhandledBg,
+      border: t.nodeUnhandledBorder,
+      description: 'A promise is created but its result is ignored',
+    },
+    {
+      label: 'unobserved',
+      bg: t.nodeUnobservedBg,
+      border: t.nodeUnobservedBorder,
+      description: 'A promise is created but never awaited or chained',
+    },
+    {label: 'rejected', bg: t.nodeRejectedBg, border: t.nodeRejectedBorder},
+  ] as const;
 
   return (
     <div
       style={{
-        background: '#ffffff',
-        border: '1px solid #e5e7eb',
+        background: t.panelBg,
+        border: `1px solid ${t.border}`,
         borderRadius: 8,
         padding: '12px 16px',
         fontSize: 11,
-        fontFamily: 'monospace',
+        fontFamily: FONT_MONO,
         boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
         minWidth: 160,
       }}>
@@ -35,43 +44,46 @@ export function Legend() {
           fontWeight: 600,
           marginBottom: 8,
           fontSize: 12,
-          color: '#374151',
-          fontFamily: 'monospace',
+          color: t.textMuted,
+          fontFamily: FONT_MONO,
         }}>
         Legend
       </div>
-      {legendItems.map(({label, key, description}) => {
-        const style = stateStyles[key];
-        return (
+      {legendItems.map(item => (
+        <div
+          key={item.label}
+          style={{
+            display: 'flex',
+            gap: 8,
+            marginBottom: 'description' in item && item.description ? 10 : 6,
+          }}>
           <div
-            key={key}
             style={{
-              display: 'flex',
-              gap: 8,
-              marginBottom: description ? 10 : 6,
-            }}>
+              width: 14,
+              height: 14,
+              borderRadius: 3,
+              background: item.bg,
+              border: `1.5px solid ${item.border}`,
+              flexShrink: 0,
+              marginTop: 1,
+            }}
+          />
+          <div>
             <div
               style={{
-                width: 14,
-                height: 14,
-                borderRadius: 3,
-                background: style.background,
-                border: `1.5px solid ${style.border}`,
-                flexShrink: 0,
-                marginTop: 1,
-              }}
-            />
-            <div>
-              <div style={{color: '#374151', marginBottom: description ? 2 : 0}}>{label}</div>
-              {description && (
-                <div style={{color: '#6B7280', fontSize: 10, lineHeight: 1.3}}>
-                  {description}
-                </div>
-              )}
+                color: t.textMuted,
+                marginBottom: 'description' in item && item.description ? 2 : 0,
+              }}>
+              {item.label}
             </div>
+            {'description' in item && item.description && (
+              <div style={{color: t.textFaint, fontSize: 10, lineHeight: 1.3}}>
+                {item.description}
+              </div>
+            )}
           </div>
-        );
-      })}
+        </div>
+      ))}
       <div
         style={{
           display: 'flex',
@@ -79,13 +91,13 @@ export function Legend() {
           gap: 8,
           marginTop: 8,
           paddingTop: 8,
-          borderTop: '1px solid #e5e7eb',
+          borderTop: `1px solid ${t.border}`,
         }}>
         <div
           style={{
             width: 24,
             height: 2,
-            background: '#9ca3af',
+            background: t.edgeColor,
             flexShrink: 0,
             position: 'relative',
           }}>
@@ -98,11 +110,11 @@ export function Legend() {
               height: 0,
               borderTop: '4px solid transparent',
               borderBottom: '4px solid transparent',
-              borderLeft: '6px solid #9ca3af',
+              borderLeft: `6px solid ${t.edgeColor}`,
             }}
           />
         </div>
-        <span style={{color: '#374151'}}>call edge</span>
+        <span style={{color: t.textMuted}}>call edge</span>
       </div>
     </div>
   );
