@@ -4,6 +4,8 @@ export interface GraphNode {
   filePath: string;
   lineRange: [number, number];
   promiseState:
+    | 'neutral'
+    | 'unobserved'
     | 'resolved'
     | 'rejected'
     | 'unresolved'
@@ -13,6 +15,9 @@ export interface GraphNode {
     resolve: string[];
     reject: string[];
   };
+
+  // Optional metadata
+  ifCondition?: string;
 }
 
 export interface GraphEdge {

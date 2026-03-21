@@ -19,8 +19,7 @@ const mockResult: AnalysisResult = {
       filePath: 'example.ts',
       lineRange: [60, 60],
       promiseState: 'neutral',
-      pathConditions: {resolve: [], reject: []},
-      position: {x: 560, y: -160},
+      pathConditions: {resolve: [], reject: []}
     },
 
     // ── Tier 1 ──────────────────────────────────────────────
@@ -31,7 +30,6 @@ const mockResult: AnalysisResult = {
       lineRange: [44, 58],
       promiseState: 'unhandled',           // was 'neutral'
       pathConditions: {resolve: [], reject: []},
-      position: {x: 560, y: 0},
     },
 
     // ── Tier 2 ──────────────────────────────────────────────
@@ -42,7 +40,6 @@ const mockResult: AnalysisResult = {
       lineRange: [53, 54],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 100, y: 160},
     },
     {
       id: 'call_loadUserProfile_7',
@@ -51,7 +48,6 @@ const mockResult: AnalysisResult = {
       lineRange: [57, 57],
       promiseState: 'unobserved',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 700, y: 160},
     },
     {
       id: 'call_notifyUser',
@@ -60,7 +56,6 @@ const mockResult: AnalysisResult = {
       lineRange: [58, 58],
       promiseState: 'neutral',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 1100, y: 160},
     },
 
     // ── Tier 3 col 1 — authorizeAction children ─────────────
@@ -71,7 +66,6 @@ const mockResult: AnalysisResult = {
       lineRange: [33, 33],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 0, y: 360},
     },
     {
       id: 'call_saveAuditLog_self',
@@ -81,7 +75,6 @@ const mockResult: AnalysisResult = {
       promiseState: 'unobserved',
       ifCondition: 'if requesterId === targetId',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 220, y: 360},
     },
     {
       id: 'call_fetchPerms_reqId',
@@ -90,7 +83,6 @@ const mockResult: AnalysisResult = {
       lineRange: [38, 38],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 440, y: 360},
     },
 
     // ── Tier 3 col 2 — loadUserProfile(7) children ──────────
@@ -101,7 +93,6 @@ const mockResult: AnalysisResult = {
       lineRange: [19, 19],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 670, y: 360},
     },
     {
       id: 'call_fetchPerms_2',
@@ -110,7 +101,6 @@ const mockResult: AnalysisResult = {
       lineRange: [20, 20],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 880, y: 360},
     },
 
     // ── Tier 3 col 3 — notifyUser children ──────────────────
@@ -121,7 +111,6 @@ const mockResult: AnalysisResult = {
       lineRange: [46, 46],
       promiseState: 'unhandled',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 1080, y: 360},
     },
     {
       id: 'call_fetchPerms_3',
@@ -130,7 +119,6 @@ const mockResult: AnalysisResult = {
       lineRange: [49, 49],
       promiseState: 'unobserved',
       pathConditions: {resolve: [], reject: []},
-      position: {x: 1280, y: 360},
     },
 
     // ── Tier 4 — shared outcome nodes ───────────────────────
@@ -141,7 +129,6 @@ const mockResult: AnalysisResult = {
       lineRange: [4, 4],
       promiseState: 'rejected',
       pathConditions: {resolve: [], reject: ['id <= 0']},
-      position: {x: 440, y: 580},
     },
     {
       id: 'outcome_fetchPerms_throw',
@@ -150,7 +137,6 @@ const mockResult: AnalysisResult = {
       lineRange: [9, 9],
       promiseState: 'rejected',
       pathConditions: {resolve: [], reject: ['userId > 1000']},
-      position: {x: 770, y: 580},
     },
     {
       id: 'outcome_saveAudit_reject',
@@ -159,7 +145,6 @@ const mockResult: AnalysisResult = {
       lineRange: [15, 15],
       promiseState: 'rejected',
       pathConditions: {resolve: [], reject: ['!action']},
-      position: {x: 220, y: 580},
     },
   ],
 
@@ -200,6 +185,9 @@ const mockResult: AnalysisResult = {
   ],
 };
 
+// Root node's top-left position
+const rootAnchor = {x: 560, y: -160};
+
 // ── Styling ──────────────────────────────────────────────────────────────────
 
 type StateStyle = {background: string; border: string; color: string};
@@ -226,10 +214,39 @@ const stateStyles: Record<string, StateStyle> = {
 
 // ── Converters ───────────────────────────────────────────────────────────────
 
-function toFlowNodes(result: AnalysisResult): Node[] {
-  return result.nodes.map(n => {
-    const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
+function toFlowNodes(
+  result: AnalysisResult,
+  rootAnchorTopLeft: {x: number; y: number},
+): Node[] {
+  type XY = {x: number; y: number};
+  type EdgeT = (typeof result.edges)[number];
 
+  const nodeById = new Map(result.nodes.map(n => [n.id, n]));
+
+  // Collect the incoming and outgoing edges for each node.
+  const incoming = new Map<string, EdgeT[]>();
+  const outgoing = new Map<string, EdgeT[]>();
+  for (const n of result.nodes) {
+    incoming.set(n.id, []);
+    outgoing.set(n.id, []);
+  }
+  for (const e of result.edges) {
+    incoming.get(e.target)!.push(e);
+    outgoing.get(e.source)!.push(e);
+  }
+
+  // Root = node with no incoming edges (graph entrypoint).
+  const roots = result.nodes.filter(n => (incoming.get(n.id)?.length ?? 0) === 0);
+  const rootId =
+    roots.sort((a, b) => a.lineRange[0] - b.lineRange[0])[0]?.id ?? result.nodes[0]?.id;
+
+  // Precompute labels and an estimated width for each node so we can lay out centers.
+  const nodeMeta = new Map<
+    string,
+    {lines: string[]; widthCh: number}
+  >();
+
+  for (const n of result.nodes) {
     const lines: string[] = [n.functionName];
     if (n.ifCondition) lines.push(n.ifCondition);
     if (n.pathConditions.resolve.length)
@@ -239,11 +256,177 @@ function toFlowNodes(result: AnalysisResult): Node[] {
 
     const maxLineChars = Math.max(...lines.map(l => l.length));
     const widthCh = Math.max(maxLineChars + 4, 18);
+    nodeMeta.set(n.id, {lines, widthCh});
+  }
 
+  const yStep = 160;
+  const xUnit = 220; // Base horizontal spacing (in React Flow px units).
+  const overlapGapPx = 40; // Minimum horizontal gap between neighboring nodes (React Flow px).
+  const charPx = 7; // Rough estimate of monospace `ch` width at fontSize=11.
+
+  // Depth by shortest path from root (for consistent vertical tiers).
+  const depth = new Map<string, number>();
+  if (rootId) {
+    depth.set(rootId, 0);
+    const q: string[] = [rootId];
+    while (q.length) {
+      const u = q.shift()!;
+      const du = depth.get(u)!;
+      // Traverse the outgoing edges of the current node.
+      for (const e of outgoing.get(u) ?? []) {
+        const v = e.target;
+        const dv = du + 1;
+        if (!depth.has(v) || dv < (depth.get(v) ?? Number.POSITIVE_INFINITY)) {
+          depth.set(v, dv);
+          q.push(v);
+        }
+      }
+    }
+  }
+
+  // Choose a primary parent per node so the graph behaves like a rooted tree for x layout.
+  const primaryParent = new Map<string, string | null>();
+  primaryParent.set(rootId ?? '', null);
+
+  const primaryChildren = new Map<string, string[]>();
+  for (const n of result.nodes) primaryChildren.set(n.id, []);
+
+  // Choose a primary parent per node so the graph behaves like a rooted tree for x layout.
+  for (const n of result.nodes) {
+    if (!rootId || n.id === rootId) continue;
+    const incEdges = incoming.get(n.id) ?? [];
+    if (!incEdges.length) continue;
+
+    const primary = incEdges
+      .map(e => e.source)
+      .sort((a, b) => {
+        const na = nodeById.get(a)!;
+        const nb = nodeById.get(b)!;
+        return na.lineRange[0] - nb.lineRange[0] || a.localeCompare(b);
+      })[0]!;
+
+    primaryParent.set(n.id, primary);
+    primaryChildren.get(primary)!.push(n.id);
+  }
+
+  // Order primary children deterministically.
+  for (const [u, children] of primaryChildren.entries()) {
+    children.sort((a, b) => nodeById.get(a)!.lineRange[0] - nodeById.get(b)!.lineRange[0]);
+    primaryChildren.set(u, children);
+  }
+
+  // Compute the number of leaf nodes for each node.
+  const leafCountMemo = new Map<string, number>();
+  const leafCount = (id: string): number => {
+    const cached = leafCountMemo.get(id);
+    if (cached != null) return cached;
+    const kids = primaryChildren.get(id) ?? [];
+    if (kids.length === 0) {
+      leafCountMemo.set(id, 1);
+      return 1;
+    }
+    const sum = kids.reduce((acc, k) => acc + leafCount(k), 0);
+    leafCountMemo.set(id, sum);
+    return sum;
+  };
+
+  // Layout in terms of React Flow top-left coordinates.
+  const xById = new Map<string, number>();
+  if (rootId) {
+    xById.set(rootId, rootAnchorTopLeft.x);
+  }
+
+  // Layout the nodes horizontally.
+  const layoutX = (id: string) => {
+    const parentX = xById.get(id);
+    if (parentX == null) return;
+
+    const children = primaryChildren.get(id) ?? [];
+    if (!children.length) return;
+
+    // Compute the total number of leaf nodes for the children.
+    const total = children.reduce((acc, c) => acc + leafCount(c), 0);
+    let running = 0;
+    for (const c of children) {
+      const w = leafCount(c);
+      const childCenter =
+        parentX + (running + w / 2 - total / 2) * xUnit;
+      running += w;
+      xById.set(c, childCenter);
+      layoutX(c);
+    }
+  };
+
+  if (rootId) layoutX(rootId);
+
+  // For merge nodes (multiple incoming edges), average their incoming parents' centers.
+  for (const n of result.nodes) {
+    const inc = incoming.get(n.id) ?? [];
+    if (inc.length <= 1) continue;
+
+    const parents = [...new Set(inc.map(e => e.source))];
+    const parentXs = parents.filter(p => xById.has(p)).map(p => xById.get(p)!);
+    if (!parentXs.length) continue;
+
+    const avg = parentXs.reduce((a, b) => a + b, 0) / parentXs.length;
+    xById.set(n.id, avg);
+  }
+
+  const fallbackX = rootAnchorTopLeft.x;
+
+  // Compute the position of each node.
+  const positionById = new Map<string, XY>();
+  for (const n of result.nodes) {
+    const d = depth.get(n.id) ?? 999;
+    const cX = xById.get(n.id) ?? fallbackX;
+    positionById.set(n.id, {
+      x: cX,
+      y: rootAnchorTopLeft.y + d * yStep,
+    });
+  }
+
+  // Resolve any accidental overlaps within each vertical tier by pushing nodes apart on the X axis.
+  // This is a lightweight deterministic layout stabilizer for small graphs.
+  const nodesByDepth = new Map<number, string[]>();
+  for (const n of result.nodes) {
+    const d = depth.get(n.id) ?? 999;
+    const arr = nodesByDepth.get(d) ?? [];
+    arr.push(n.id);
+    nodesByDepth.set(d, arr);
+  }
+
+  for (const [_d, ids] of nodesByDepth.entries()) {
+    const tier = ids
+      .map(id => {
+        const pos = positionById.get(id);
+        const meta = nodeMeta.get(id)!;
+        const widthPx = meta.widthCh * charPx;
+        return {id, pos: pos!, widthPx};
+      })
+      // Sort by current X so we can sweep and push to the right.
+      .sort((a, b) => a.pos.x - b.pos.x);
+
+    let prevRight = -Infinity;
+
+    // Push nodes to the right to avoid overlaps.
+    for (const item of tier) {
+      const left = item.pos.x;
+      const desiredLeft = prevRight + overlapGapPx;
+      if (left < desiredLeft) {
+        const shift = desiredLeft - left;
+        item.pos.x += shift;
+      }
+      prevRight = item.pos.x + item.widthPx;
+    }
+  }
+
+  return result.nodes.map(n => {
+    const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
+    const meta = nodeMeta.get(n.id)!;
     return {
       id: n.id,
-      position: n.position,
-      data: {label: lines.join('\n')},
+      position: positionById.get(n.id)!,
+      data: {label: meta.lines.join('\n')},
       style: {
         background: s.background,
         border: `1.5px solid ${s.border}`,
@@ -253,7 +436,7 @@ function toFlowNodes(result: AnalysisResult): Node[] {
         fontFamily: 'monospace',
         fontSize: 11,
         whiteSpace: 'pre-wrap' as const,
-        width: `${widthCh}ch`,
+        width: `${meta.widthCh}ch`,
         lineHeight: 1.5,
       },
     };
@@ -283,7 +466,7 @@ export default function App() {
   return (
     <div style={{width: '100%', height: '100%'}}>
       <ReactFlow
-        nodes={toFlowNodes(mockResult)}
+        nodes={toFlowNodes(mockResult, rootAnchor)}
         edges={toFlowEdges(mockResult)}
         fitView
         fitViewOptions={{padding: 0.15}}>
