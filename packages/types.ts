@@ -15,6 +15,8 @@ export interface GraphNode {
     resolve: string[];
     reject: string[];
   };
+
+  // Optional metadata
   position?: {x: number; y: number};
   ifCondition?: string;
 }

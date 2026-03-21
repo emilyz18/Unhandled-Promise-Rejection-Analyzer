@@ -273,6 +273,8 @@ function toFlowNodes(
       leafCountMemo.set(id, 1);
       return 1;
     }
+
+    // Sum the number of leaf nodes for the children.
     const sum = kids.reduce((acc, k) => acc + leafCount(k), 0);
     leafCountMemo.set(id, sum);
     return sum;
