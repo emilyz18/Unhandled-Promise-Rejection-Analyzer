@@ -68,6 +68,7 @@ We explored several candidate analysis directions:
 ## Mockup of how your project is planned to operate (as used for your first user study)
 
 **Example one:**
+
 ```typescript
 // This is the source code that will be analyzed.
 // It contains one handled and one unhandled promise.
@@ -93,10 +94,11 @@ async function main() {
   console.log(user2);
 }
 ```
+
 ![Example 1 Graph](img/example1.jpg)
 
-
 **Example two (more complex):**
+
 ```typescript
 // Simple async function with resolve/reject
 export async function fetchUser(id: number): Promise<string> {
@@ -124,10 +126,18 @@ async function mainHandledUnhandled() {
 // --- Promise syntax: handled and unhandled ---
 function mainPromiseSyntax() {
   // HANDLED: has catch handler
-  fetchUser(1).then((id) => { console.log(id); }).catch((e) => { console.error(e); });
+  fetchUser(1)
+    .then(id => {
+      console.log(id);
+    })
+    .catch(e => {
+      console.error(e);
+    });
 
   // UNHANDLED: no catch handler
-  fetchUser(1).then((id) => { console.log(id); });
+  fetchUser(1).then(id => {
+    console.log(id);
+  });
 }
 
 // --- Unresolved promises: missing await ---
@@ -142,14 +152,20 @@ async function mainUnresolvedAwait() {
 // --- Unresolved promises: missing .then() ---
 function mainUnresolvedThen() {
   // RESOLVED: promise has `.then()` handler
-  fetchUser(1).then((id) => { console.log(id); }).catch((e) => { console.error(e); });
+  fetchUser(1)
+    .then(id => {
+      console.log(id);
+    })
+    .catch(e => {
+      console.error(e);
+    });
 
   // UNRESOLVED: `.then()` handler is missing
   fetchUser(1);
 }
 ```
-![Example 2 Graph](img/example2.jpg)
 
+![Example 2 Graph](img/example2.jpg)
 
 ## Notes about first user study results
 
@@ -175,7 +191,7 @@ function mainUnresolvedThen() {
 
 ## Status of Implementation So Far
 
-We have finalized what the visualization component will look like, and decided on the components we will analyze. 
+We have finalized what the visualization component will look like, and decided on the components we will analyze.
 
 ![Example 3 Graph](img/example3.jpg)
 

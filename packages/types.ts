@@ -3,12 +3,7 @@ export interface GraphNode {
   functionName: string;
   filePath: string;
   lineRange: [number, number];
-  promiseState:
-    | 'handled'
-    | 'unhandled'
-    | 'unobserved'
-    | 'rejected'
-    | 'neutral';
+  promiseState: 'handled' | 'unhandled' | 'unobserved' | 'rejected' | 'neutral';
   pathConditions: {
     resolve: string[];
     reject: string[];

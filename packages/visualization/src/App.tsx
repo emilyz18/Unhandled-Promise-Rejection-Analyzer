@@ -167,7 +167,10 @@ function toFlowNodes(result: AnalysisResult, t: typeof tokens.light): Node[] {
       lines.push(`reject: ${n.pathConditions.reject.join(', ')}`);
 
     const maxLineChars = Math.max(...lines.map(l => l.length));
-    const widthCh = Math.max(maxLineChars + NODE_LABEL_PADDING, NODE_LABEL_MIN_WIDTH);
+    const widthCh = Math.max(
+      maxLineChars + NODE_LABEL_PADDING,
+      NODE_LABEL_MIN_WIDTH,
+    );
 
     return {
       id: n.id,
