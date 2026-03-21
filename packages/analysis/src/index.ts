@@ -1,6 +1,7 @@
 import {Project, SyntaxKind, Node} from 'ts-morph';
 import type {AnalysisResult, GraphNode, GraphEdge} from '../../types.ts';
 import path from 'node:path';
+import fs from 'node:fs';
 
 function isInsideTryBlock(node: Node): boolean {
   let current = node.getParent();
@@ -19,13 +20,15 @@ function isInsideTryBlock(node: Node): boolean {
   return false;
 }
 
-export function analyzeFile(filePath: string): AnalysisResult {
-  const project = new Project();
-  const sourceFile = project.addSourceFileAtPath(filePath);
+export function analyzeSource(
+  code: string,
+  fileName: string = 'input.ts',
+): AnalysisResult {
+  const project = new Project({useInMemoryFileSystem: true});
+  const sourceFile = project.createSourceFile(fileName, code);
 
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
-  const fileName = path.basename(filePath);
 
   // Extract all function declarations as nodes
   for (const func of sourceFile.getFunctions()) {
@@ -86,6 +89,11 @@ export function analyzeFile(filePath: string): AnalysisResult {
   }
 
   return {nodes, edges};
+}
+
+export function analyzeFile(filePath: string): AnalysisResult {
+  const code = fs.readFileSync(filePath, 'utf-8');
+  return analyzeSource(code, path.basename(filePath));
 }
 
 // CLI entry point
