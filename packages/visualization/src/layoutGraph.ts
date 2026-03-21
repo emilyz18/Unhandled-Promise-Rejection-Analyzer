@@ -3,6 +3,8 @@ import type {AnalysisResult} from '../../types.ts';
 
 const NODE_WIDTH = 200;
 const NODE_HEIGHT = 60;
+const NODE_SEP = 30;
+const RANK_SEP = 100;
 
 /**
  * Compute a top-down hierarchical layout for the call graph using dagre.
@@ -10,7 +12,7 @@ const NODE_HEIGHT = 60;
  */
 export function layoutGraph(result: AnalysisResult): AnalysisResult {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({rankdir: 'TB', nodesep: 30, ranksep: 100});
+  g.setGraph({rankdir: 'TB', nodesep: NODE_SEP, ranksep: RANK_SEP});
   g.setDefaultEdgeLabel(() => ({}));
 
   for (const node of result.nodes) {

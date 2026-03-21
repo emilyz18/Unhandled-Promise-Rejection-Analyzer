@@ -89,6 +89,14 @@ const EDITOR_DEFAULT_WIDTH = 560;
 const EDITOR_MIN_WIDTH = 300;
 const EDITOR_MAX_WIDTH = 900;
 const PANEL_TRANSITION_MS = 250;
+const FIT_VIEW_PADDING = 0.12;
+const FIT_VIEW_DURATION = 400;
+const FIT_VIEW_SETTLE_MS = 100;
+const GRID_GAP = 20;
+const RESIZE_HANDLE_WIDTH = 5;
+const NODE_LABEL_PADDING = 4;
+const NODE_LABEL_MIN_WIDTH = 18;
+const FONT_MONO = 'monospace';
 const tsExtensions = [javascript({typescript: true, jsx: true})];
 
 // ── Theme toggle button ──────────────────────────────────────────────────────
@@ -112,7 +120,7 @@ function ThemeToggle({
         borderRadius: 4,
         cursor: 'pointer',
         fontSize: 15,
-        fontFamily: 'monospace',
+        fontFamily: FONT_MONO,
         padding: '4px 10px',
         lineHeight: 1.2,
         color: t.textMuted,
@@ -159,7 +167,7 @@ function toFlowNodes(result: AnalysisResult, t: typeof tokens.light): Node[] {
       lines.push(`reject: ${n.pathConditions.reject.join(', ')}`);
 
     const maxLineChars = Math.max(...lines.map(l => l.length));
-    const widthCh = Math.max(maxLineChars + 4, 18);
+    const widthCh = Math.max(maxLineChars + NODE_LABEL_PADDING, NODE_LABEL_MIN_WIDTH);
 
     return {
       id: n.id,
@@ -171,7 +179,7 @@ function toFlowNodes(result: AnalysisResult, t: typeof tokens.light): Node[] {
         color: s.color,
         padding: '10px 14px',
         borderRadius: 8,
-        fontFamily: 'monospace',
+        fontFamily: FONT_MONO,
         fontSize: 11,
         whiteSpace: 'pre-wrap' as const,
         width: `${widthCh}ch`,
@@ -253,8 +261,8 @@ function AppInner() {
     if (!pendingFitRef.current) return;
     const id = setTimeout(() => {
       pendingFitRef.current = false;
-      fitView({padding: 0.12, duration: 400});
-    }, PANEL_TRANSITION_MS + 100);
+      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION});
+    }, PANEL_TRANSITION_MS + FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
   }, [editorOpen, fitView]);
 
@@ -317,7 +325,7 @@ function AppInner() {
           }}>
           <span
             style={{
-              fontFamily: 'monospace',
+              fontFamily: FONT_MONO,
               fontSize: 13,
               fontWeight: 600,
               color: t.text,
@@ -334,7 +342,7 @@ function AppInner() {
                 borderRadius: 4,
                 cursor: 'pointer',
                 fontSize: 12,
-                fontFamily: 'monospace',
+                fontFamily: FONT_MONO,
                 color: t.textMuted,
                 padding: '4px 10px',
               }}>
@@ -387,7 +395,7 @@ function AppInner() {
             disabled={loading || !code.trim()}
             style={{
               padding: '6px 16px',
-              fontFamily: 'monospace',
+              fontFamily: FONT_MONO,
               fontSize: 12,
               background: loading ? t.textFaint : t.btnBg,
               color: t.btnText,
@@ -403,7 +411,7 @@ function AppInner() {
               style={{
                 color: '#DC2626',
                 fontSize: 11,
-                fontFamily: 'monospace',
+                fontFamily: FONT_MONO,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -421,7 +429,7 @@ function AppInner() {
             position: 'absolute',
             top: 0,
             right: 0,
-            width: 5,
+            width: RESIZE_HANDLE_WIDTH,
             height: '100%',
             cursor: 'col-resize',
             background: dragging ? t.border : 'transparent',
@@ -443,10 +451,10 @@ function AppInner() {
           nodes={result ? toFlowNodes(result, t) : []}
           edges={result ? toFlowEdges(result, t) : []}
           fitView
-          fitViewOptions={{padding: 0.12}}
+          fitViewOptions={{padding: FIT_VIEW_PADDING}}
           proOptions={{hideAttribution: true}}
           style={{background: t.bg}}>
-          <Background color={t.gridColor} gap={20} />
+          <Background color={t.gridColor} gap={GRID_GAP} />
           <Controls />
           <Panel position="top-right">
             <Legend theme={theme} />
@@ -458,7 +466,7 @@ function AppInner() {
                   onClick={() => setEditorOpen(true)}
                   style={{
                     padding: '6px 12px',
-                    fontFamily: 'monospace',
+                    fontFamily: FONT_MONO,
                     fontSize: 11,
                     background: t.panelBg,
                     color: t.textMuted,
@@ -487,7 +495,7 @@ function AppInner() {
             }}>
             <span
               style={{
-                fontFamily: 'monospace',
+                fontFamily: FONT_MONO,
                 fontSize: 13,
                 color: t.textFaint,
               }}>

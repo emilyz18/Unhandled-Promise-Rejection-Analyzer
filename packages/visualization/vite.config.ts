@@ -26,6 +26,7 @@ function analysisApi(): Plugin {
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(result));
         } catch (err: unknown) {
+          console.error('[analysis-api]', err);
           res.statusCode = 500;
           res.setHeader('Content-Type', 'application/json');
           const message = err instanceof Error ? err.message : String(err);

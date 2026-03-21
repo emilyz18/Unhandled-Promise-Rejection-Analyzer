@@ -9,11 +9,13 @@
     "dev": "pnpm --filter visualization dev",
     "build": "pnpm --filter visualization build",
     "typecheck": "pnpm -r typecheck",
-    "analyze": "pnpm --filter analysis analyze"
+    "analyze": "pnpm --filter analysis analyze",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

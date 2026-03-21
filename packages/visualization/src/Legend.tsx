@@ -1,5 +1,7 @@
 import {type Theme, tokens} from './theme.ts';
 
+const FONT_MONO = 'monospace';
+
 export function Legend({theme}: {theme: Theme}) {
   const t = tokens[theme];
 
@@ -33,7 +35,7 @@ export function Legend({theme}: {theme: Theme}) {
         borderRadius: 8,
         padding: '12px 16px',
         fontSize: 11,
-        fontFamily: 'monospace',
+        fontFamily: FONT_MONO,
         boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
         minWidth: 160,
       }}>
@@ -43,7 +45,7 @@ export function Legend({theme}: {theme: Theme}) {
           marginBottom: 8,
           fontSize: 12,
           color: t.textMuted,
-          fontFamily: 'monospace',
+          fontFamily: FONT_MONO,
         }}>
         Legend
       </div>
