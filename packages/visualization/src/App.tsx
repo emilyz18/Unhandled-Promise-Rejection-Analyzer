@@ -242,7 +242,7 @@ function toFlowNodes(result: AnalysisResult): Node[] {
 
     return {
       id: n.id,
-      position: n.position,
+      position: n.position ?? {x: 0, y: 0},
       data: {label: lines.join('\n')},
       style: {
         background: s.background,
