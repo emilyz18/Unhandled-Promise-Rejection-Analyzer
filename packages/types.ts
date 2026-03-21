@@ -8,11 +8,15 @@ export interface GraphNode {
     | 'rejected'
     | 'unresolved'
     | 'handled'
-    | 'unhandled';
+    | 'unhandled'
+    | 'unobserved'
+    | 'neutral';
   pathConditions: {
     resolve: string[];
     reject: string[];
   };
+  position?: {x: number; y: number};
+  ifCondition?: string;
 }
 
 export interface GraphEdge {
@@ -20,6 +24,9 @@ export interface GraphEdge {
   source: string; // node id
   target: string; // node id
   label?: string;
+  line?: number;
+  observation?: 'observed' | 'unobserved';
+  handling?: 'handled' | 'unhandled' | 'n/a';
 }
 
 export interface AnalysisResult {

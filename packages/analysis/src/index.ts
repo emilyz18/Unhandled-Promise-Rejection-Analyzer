@@ -76,14 +76,25 @@ export function analyzeSource(
         const isAwaited = parent && Node.isAwaitExpression(parent);
         const handled = isAwaited ? isInsideTryBlock(parent) : false;
 
+        const line = call.getStartLineNumber();
+        const observation = isAwaited ? 'observed' : 'unobserved';
+        const handling = isAwaited
+          ? handled
+            ? 'handled'
+            : 'unhandled'
+          : 'n/a';
+
         edges.push({
-          id: `edge_${callerName}_${calleeName}_${call.getStartLineNumber()}`,
+          id: `edge_${callerName}_${calleeName}_${line}`,
           source: `func_${callerName}`,
           target: `func_${calleeName}`,
-          label: `line ${call.getStartLineNumber()} (${
-            handled ? 'handled' : 'unhandled'
-          })`,
-        });
+          label: `L${line}: ${
+            observation === 'unobserved' ? 'unobserved' : handling
+          }`,
+          line,
+          observation,
+          handling,
+        } as GraphEdge);
       }
     }
   }
