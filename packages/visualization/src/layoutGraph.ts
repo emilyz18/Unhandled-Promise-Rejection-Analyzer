@@ -10,7 +10,7 @@ const NODE_HEIGHT = 60;
  */
 export function layoutGraph(result: AnalysisResult): AnalysisResult {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({rankdir: 'TB', nodesep: 60, ranksep: 80});
+  g.setGraph({rankdir: 'TB', nodesep: 30, ranksep: 100});
   g.setDefaultEdgeLabel(() => ({}));
 
   for (const node of result.nodes) {
