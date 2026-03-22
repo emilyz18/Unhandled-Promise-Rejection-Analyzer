@@ -95,6 +95,17 @@ function getDirectCalls(container: Node): Node[] {
   return calls;
 }
 
+/** Extract function signature with parameter names (e.g., "fetchUser(id)") */
+function getFunctionSignature(funcNode: Node): string {
+  if (Node.isFunctionDeclaration(funcNode)) {
+    const name = funcNode.getName();
+    const params = funcNode.getParameters();
+    const paramNames = params.map(p => p.getName()).join(', ');
+    return `${name}(${paramNames})`;
+  }
+  return '';
+}
+
 // ── Core analysis ────────────────────────────────────────────────────────────
 
 export function analyzeSource(
@@ -139,6 +150,7 @@ export function analyzeSource(
     nodes.push({
       id: rootId,
       functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
+      baseFunctionName: getFunctionSignature(func) || calleeName,
       filePath: fileName,
       lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
       promiseState: 'neutral',
@@ -154,7 +166,8 @@ export function analyzeSource(
       const rootId = nextId();
       nodes.push({
         id: rootId,
-        functionName: name,
+        functionName: getFunctionSignature(func) || name,
+        baseFunctionName: name,
         filePath: fileName,
         lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
         promiseState: 'neutral',
@@ -204,6 +217,7 @@ export function analyzeSource(
       nodes.push({
         id: nodeId,
         functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
+        baseFunctionName: getFunctionSignature(calleeFunc) || calleeName,
         filePath: fileName,
         lineRange: [line, line],
         promiseState,

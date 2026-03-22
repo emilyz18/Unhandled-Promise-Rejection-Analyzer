@@ -18,7 +18,7 @@ export function FunctionSelector({
 }: FunctionSelectorProps) {
   const t = tokens[theme];
 
-  // Get all unique function names (without arguments) sorted by first appearance
+  // Get all unique function names sorted by first appearance
   const functions = useMemo(() => {
     if (!result) return [];
 
@@ -29,12 +29,9 @@ export function FunctionSelector({
       // Skip outcome nodes
       if (n.id.startsWith('outcome_')) continue;
 
-      // Extract base function name (before the first parenthesis)
-      const baseName = n.functionName.split('(')[0];
-
-      // Track first occurrence by line number
-      if (!functionMap.has(baseName)) {
-        functionMap.set(baseName, n.lineRange[0]);
+      // Use baseFunctionName with full signature (e.g., "fetchUser(id)")
+      if (n.baseFunctionName && !functionMap.has(n.baseFunctionName)) {
+        functionMap.set(n.baseFunctionName, n.lineRange[0]);
       }
     }
 

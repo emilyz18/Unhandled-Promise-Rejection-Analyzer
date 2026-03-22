@@ -439,8 +439,8 @@ function AppInner() {
     let earliestLine = Number.POSITIVE_INFINITY;
 
     for (const n of result.nodes) {
-      const baseName = n.functionName.split('(')[0];
-      if (baseName === selectedFunctionName) {
+      // Use baseFunctionName with full signature (e.g., "fetchUser(id)")
+      if (n.baseFunctionName === selectedFunctionName) {
         if (n.lineRange[0] < earliestLine) {
           earliestLine = n.lineRange[0];
           definitionNodeId = n.id;
@@ -484,12 +484,16 @@ function AppInner() {
       }
     }
 
+    // Get the definition node to find its cleanest display name
+    const definitionNode = result.nodes.find(n => n.id === definitionNodeId);
+    const cleanFunctionName = definitionNode?.baseFunctionName || selectedFunctionName;
     // Create filtered result with the definition node marked as neutral
+    // and use the clean function name for display
     const filteredNodes = result.nodes
       .filter(n => reachable.has(n.id))
       .map(n =>
         n.id === definitionNodeId
-          ? {...n, promiseState: 'neutral' as const}
+          ? {...n, promiseState: 'neutral' as const, functionName: cleanFunctionName}
           : n,
       );
 

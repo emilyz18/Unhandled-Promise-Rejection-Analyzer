@@ -1,6 +1,7 @@
 export interface GraphNode {
   id: string;
   functionName: string;
+  baseFunctionName: string; // Original function name without arguments
   filePath: string;
   lineRange: [number, number];
   promiseState:
