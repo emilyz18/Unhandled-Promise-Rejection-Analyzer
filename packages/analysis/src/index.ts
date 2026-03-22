@@ -142,7 +142,6 @@ export function analyzeSource(
     if (!func) continue;
 
     entryPoints.add(calleeName);
-    console.log("calleeName: ", calleeName);
     const rootId = nextId();
     const args = expr
       .getArguments()

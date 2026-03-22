@@ -551,10 +551,15 @@ function AppInner() {
   // ── Fit view when function selection changes ─────────────────────────
 
   useEffect(() => {
-    if (!selectedFunctionName || !result) return;
+    if (!result) return;
     // Delay to allow React to render the filtered nodes
     const id = setTimeout(() => {
-      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM});
+      // For single function trees, limit zoom to prevent over-zooming
+      // For "All Functions" view (null), allow more zoom out flexibility
+      const zoomOptions = selectedFunctionName 
+        ? {padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM}
+        : {padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, minZoom: 0.1, maxZoom: 2.0};
+      fitView(zoomOptions);
     }, FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
   }, [selectedFunctionName, result, fitView]);
@@ -706,7 +711,12 @@ function AppInner() {
           nodes={result ? toFlowNodes(getFilteredResults(), t, rootAnchor) : []}
           edges={result ? toFlowEdges(getFilteredResults(), t) : []}
           fitView
-          fitViewOptions={{padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM}}
+          minZoom={selectedFunctionName ? 0.5 : 0.1}
+          maxZoom={selectedFunctionName ? FIT_VIEW_MAX_ZOOM : 2.0}
+          fitViewOptions={selectedFunctionName 
+            ? {padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM}
+            : {padding: FIT_VIEW_PADDING, minZoom: 0.1, maxZoom: 2.0}
+          }
           proOptions={{hideAttribution: true}}
           style={{background: t.bg}}>
           <Background color={t.gridColor} gap={GRID_GAP} />
