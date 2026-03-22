@@ -20,6 +20,7 @@ export interface GraphNode {
   // Optional metadata
   position?: {x: number; y: number};
   ifCondition?: string;
+  isEntryPoint?: boolean; // Whether this is an explicitly called entry point function
 }
 
 export interface GraphEdge {

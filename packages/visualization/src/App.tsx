@@ -574,8 +574,23 @@ function AppInner() {
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.error ?? 'Analysis failed');
-        setResult(layoutGraph(json));
-        setSelectedFunctionName(null);
+                
+        const layoutedResult = layoutGraph(json);
+        setResult(layoutedResult);
+
+        // Find entry point nodes (explicitly called functions)
+        const entryPoints = layoutedResult.nodes
+          .filter(n => n.isEntryPoint)
+          .sort((a, b) => a.lineRange[0] - b.lineRange[0]);
+
+        // TODO ezhang: remove after debugging
+        console.log('Entry point nodes:', entryPoints);
+        console.log('All nodes with baseFunctionName:',  layoutedResult.nodes.map(n => ({id: n.id, baseFunctionName: n.baseFunctionName, isEntryPoint: n.isEntryPoint})));
+
+        // Default to the first entry point, or null (All Functions) if there are no entry points
+        const defaultFunction = entryPoints[0]?.baseFunctionName || null;
+        console.log('Setting selectedFunctionName to:', defaultFunction);
+        setSelectedFunctionName(defaultFunction);
         pendingFitRef.current = true;
         setEditorOpen(false);
       } catch (err) {

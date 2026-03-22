@@ -130,7 +130,8 @@ export function analyzeSource(
   // ── Entry point detection ──────────────────────────────────────────────
 
   // Find top-level expression statements that call known functions (e.g. `main()`)
-  let hasEntryPoint = false;
+  const entryPoints = new Set<string>();
+
   for (const stmt of sourceFile.getStatements()) {
     if (!Node.isExpressionStatement(stmt)) continue;
     const expr = stmt.getExpression();
@@ -140,7 +141,8 @@ export function analyzeSource(
     const func = funcMap.get(calleeName);
     if (!func) continue;
 
-    hasEntryPoint = true;
+    entryPoints.add(calleeName);
+    console.log("calleeName: ", calleeName);
     const rootId = nextId();
     const args = expr
       .getArguments()
@@ -155,19 +157,20 @@ export function analyzeSource(
       lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
       promiseState: 'neutral',
       pathConditions: {resolve: [], reject: []},
+      isEntryPoint: true,
     });
 
     expandFunction(rootId, func, new Set([calleeName]));
   }
-
-  // Fallback: if no top-level calls, use all functions as roots
-  if (!hasEntryPoint) { // TODO ezhang: fix case for when entry point is caught
-    for (const [name, func] of funcMap) {
+  
+  // Always add root nodes for all other functions (not entry points) for "All Functions" view
+  for (const [name, func] of funcMap) {
+    if (!entryPoints.has(name)) {
       const rootId = nextId();
       nodes.push({
         id: rootId,
-        functionName: getFunctionSignature(func) || name,
-        baseFunctionName: name,
+        functionName: getFunctionSignature(func) || name, // TODO ezhang: double check if this should just be name
+        baseFunctionName: getFunctionSignature(func) || name,
         filePath: fileName,
         lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
         promiseState: 'neutral',
