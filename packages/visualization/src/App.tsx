@@ -181,7 +181,7 @@ function toFlowNodes(
   // Root = node with no incoming edges (graph entrypoint).
   const roots = result.nodes.filter(n => (incoming.get(n.id)?.length ?? 0) === 0);
   const rootId =
-    roots.sort((a, b) => a.lineRange[0] - b.lineRange[0])[0]?.id ?? result.nodes[0]?.id;
+    roots.sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0))[0]?.id ?? result.nodes[0]?.id;
 
   // Precompute labels and an estimated width for each node so we can lay out centers.
   const nodeMeta = new Map<
@@ -190,8 +190,9 @@ function toFlowNodes(
   >();
 
   for (const n of result.nodes) {
+    console.log(JSON.stringify(n));
     const lines: string[] = [n.functionName];
-    lines.push(`Line: ${n.lineRange[0]}`);
+    if (n.callLine) lines.push(`Line: ${n.callLine}`);
     if (n.ifCondition) lines.push(n.ifCondition);
     if (n.pathConditions.resolve.length)
       lines.push(`resolve: ${n.pathConditions.resolve.join(', ')}`);
@@ -249,7 +250,7 @@ function toFlowNodes(
       .sort((a, b) => {
         const na = nodeById.get(a)!;
         const nb = nodeById.get(b)!;
-        return na.lineRange[0] - nb.lineRange[0] || a.localeCompare(b);
+        return (na.callLine ?? 0) - (nb.callLine ?? 0) || a.localeCompare(b);
       })[0]!;
 
     primaryParent.set(n.id, primary);
@@ -258,7 +259,7 @@ function toFlowNodes(
 
   // Order primary children deterministically.
   for (const [u, children] of primaryChildren.entries()) {
-    children.sort((a, b) => nodeById.get(a)!.lineRange[0] - nodeById.get(b)!.lineRange[0]);
+    children.sort((a, b) => (nodeById.get(a)!.callLine ?? 0) - (nodeById.get(b)!.callLine ?? 0));
     primaryChildren.set(u, children);
   }
 
@@ -443,8 +444,9 @@ function AppInner() {
     for (const n of result.nodes) {
       // Use baseFunctionName with full signature (e.g., "fetchUser(id)")
       if (n.baseFunctionName === selectedFunctionName) {
-        if (n.lineRange[0] < earliestLine) {
-          earliestLine = n.lineRange[0];
+        const lineNum = n.callLine ?? 0;
+        if (lineNum < earliestLine) {
+          earliestLine = lineNum;
           definitionNodeId = n.id;
         }
       }
@@ -587,7 +589,7 @@ function AppInner() {
         // Find entry point nodes (explicitly called functions)
         const entryPoints = layoutedResult.nodes
           .filter(n => n.isEntryPoint)
-          .sort((a, b) => a.lineRange[0] - b.lineRange[0]);
+          .sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0));
 
         // TODO ezhang: remove after debugging
         console.log('Entry point nodes:', entryPoints);

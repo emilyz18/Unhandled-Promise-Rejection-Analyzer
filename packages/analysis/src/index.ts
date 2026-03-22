@@ -153,7 +153,7 @@ export function analyzeSource(
       functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
       baseFunctionName: getFunctionSignature(func) || calleeName,
       filePath: fileName,
-      lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
+      callLine: expr.getStartLineNumber(),
       promiseState: 'neutral',
       pathConditions: {resolve: [], reject: []},
       isEntryPoint: true,
@@ -171,7 +171,6 @@ export function analyzeSource(
         functionName: getFunctionSignature(func) || name, // TODO ezhang: double check if this should just be name
         baseFunctionName: getFunctionSignature(func) || name,
         filePath: fileName,
-        lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
         promiseState: 'neutral',
         pathConditions: {resolve: [], reject: []},
       });
@@ -223,7 +222,7 @@ export function analyzeSource(
         functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
         baseFunctionName: getFunctionSignature(calleeFunc) || calleeName,
         filePath: fileName,
-        lineRange: [line, line],
+        callLine: line,
         promiseState,
         pathConditions: {resolve: [], reject: []},
       });

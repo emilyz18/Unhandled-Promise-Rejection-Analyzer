@@ -3,7 +3,7 @@ export interface GraphNode {
   functionName: string;
   baseFunctionName: string; // Original function name without arguments
   filePath: string;
-  lineRange: [number, number];
+  callLine?: number; // Line number where the function is called
   promiseState:
     | 'neutral'
     | 'unobserved'
