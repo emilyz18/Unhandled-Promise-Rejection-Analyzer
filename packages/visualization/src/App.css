@@ -1,0 +1,147 @@
+/* ── Main layout ──────────────────────────────────────────────────────────── */
+
+.app-container {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Editor panel ─────────────────────────────────────────────────────────── */
+
+.editor-panel {
+  overflow: hidden;
+  transition: width 250ms ease, min-width 250ms ease;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.editor-panel.dragging {
+  transition: none;
+}
+
+.editor-header {
+  padding: 12px 16px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid;
+}
+
+.editor-title {
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.editor-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.editor-content {
+  flex: 1;
+  overflow: auto;
+}
+
+.editor-footer {
+  padding: 10px 16px;
+  border-top: 1px solid;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.editor-error {
+  font-size: 11px;
+  font-family: monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #DC2626;
+}
+
+.resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 5px;
+  height: 100%;
+  cursor: col-resize;
+  border-right: 1px solid;
+  z-index: 10;
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────────── */
+
+.btn-secondary {
+  background: none;
+  border: 1px solid;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  font-family: monospace;
+  padding: 4px 10px;
+  line-height: 1.2;
+}
+
+.btn-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.btn-primary {
+  padding: 6px 16px;
+  font-family: monospace;
+  font-size: 12px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-primary:disabled {
+  cursor: wait;
+}
+
+.btn-panel {
+  padding: 6px 12px;
+  font-family: monospace;
+  font-size: 11px;
+  border: 1px solid;
+  border-radius: 4px;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* ── Graph panel ──────────────────────────────────────────────────────────── */
+
+.graph-panel {
+  flex: 1;
+  position: relative;
+}
+
+.graph-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.graph-placeholder-text {
+  font-family: monospace;
+  font-size: 13px;
+}
+
+/* ── Editor button group ──────────────────────────────────────────────────── */
+
+.editor-button-group {
+  display: flex;
+  gap: 6px;
+}

@@ -1,0 +1,109 @@
+import {useState} from 'react';
+import {type Theme, tokens} from '../../theme.ts';
+import './Legend.css';
+
+export function Legend({theme}: {theme: Theme}) {
+  const t = tokens[theme];
+  const [isExpanded, setIsExpanded] = useState(true);
+
+  const legendItems = [
+    {
+      label: 'neutral',
+      bg: t.nodeNeutralBg,
+      border: t.nodeNeutralBorder,
+      description: 'No promise issues',
+    },
+    {
+      label: 'unhandled',
+      bg: t.nodeUnhandledBg,
+      border: t.nodeUnhandledBorder,
+      description: 'A promise is created but its result is ignored',
+    },
+    {
+      label: 'unobserved',
+      bg: t.nodeUnobservedBg,
+      border: t.nodeUnobservedBorder,
+      description: 'A promise is created but never awaited or chained',
+    },
+    {label: 'rejected', bg: t.nodeRejectedBg, border: t.nodeRejectedBorder},
+  ] as const;
+
+  return (
+    <div
+      className="legend-container"
+      style={{
+        background: t.panelBg,
+        border: `1px solid ${t.border}`,
+        padding: isExpanded ? '12px 16px' : '8px 16px',
+      }}>
+      <div
+        className="legend-header"
+        onClick={() => setIsExpanded(!isExpanded)}>
+        <div className="legend-title" style={{color: t.textMuted}}>
+          Legend
+        </div>
+        <div
+          className="legend-toggle"
+          style={{
+            color: t.textMuted,
+            transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+          }}>
+          ▼
+        </div>
+      </div>
+      {isExpanded && (
+        <>
+          {legendItems.map(item => (
+            <div
+              key={item.label}
+              className="legend-item"
+              style={{
+                marginBottom: 'description' in item && item.description ? 10 : 6,
+              }}>
+              <div
+                className="legend-item-color"
+                style={{
+                  background: item.bg,
+                  border: `1.5px solid ${item.border}`,
+                }}
+              />
+              <div className="legend-item-content">
+                <div
+                  className="legend-item-label"
+                  style={{
+                    color: t.textMuted,
+                    marginBottom:
+                      'description' in item && item.description ? 2 : 0,
+                  }}>
+                  {item.label}
+                </div>
+                {'description' in item && item.description && (
+                  <div
+                    className="legend-item-description"
+                    style={{color: t.textFaint}}>
+                    {item.description}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+          <div
+            className="legend-edge-row"
+            style={{borderColor: t.border}}>
+            <div
+              className="legend-edge-line"
+              style={{background: t.edgeColor}}>
+              <div
+                className="legend-edge-arrow"
+                style={{borderLeftColor: t.edgeColor}}
+              />
+            </div>
+            <span className="legend-edge-label" style={{color: t.textMuted}}>
+              call edge
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
