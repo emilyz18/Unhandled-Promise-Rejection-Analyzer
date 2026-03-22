@@ -92,4 +92,4 @@ async function main() {
   notifyUser(1, 'Your session is expiring');
 }
 
-main();
+// main();

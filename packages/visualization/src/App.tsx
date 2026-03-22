@@ -14,6 +14,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import {javascript} from '@codemirror/lang-javascript';
 import type {AnalysisResult} from '../../types.ts';
 import {Legend} from './components/legend/Legend.tsx';
+import {FunctionSelector} from './components/function-selector/FunctionSelector.tsx';
 import {layoutGraph} from './layoutGraph.ts';
 import {type Theme, tokens} from './theme.ts';
 import './App.css';
@@ -417,6 +418,7 @@ function AppInner() {
   const [editorWidth, setEditorWidth] = useState(EDITOR_DEFAULT_WIDTH);
   const [dragging, setDragging] = useState(false);
   const [theme, setTheme] = useState<Theme>('light');
+  const [selectedFunctionName, setSelectedFunctionName] = useState<string | null>(null);
   const pendingFitRef = useRef(false);
   const {fitView} = useReactFlow();
 
@@ -425,6 +427,81 @@ function AppInner() {
     () => setTheme(prev => (prev === 'light' ? 'dark' : 'light')),
     [],
   );
+
+  // Filter nodes and edges based on selected function
+  const getFilteredResults = useCallback((): AnalysisResult => {
+    if (!result || !selectedFunctionName) {
+      return result || {nodes: [], edges: []};
+    }
+
+    // Find the function definition node (earliest occurrence by line number)
+    let definitionNodeId: string | null = null;
+    let earliestLine = Number.POSITIVE_INFINITY;
+
+    for (const n of result.nodes) {
+      const baseName = n.functionName.split('(')[0];
+      if (baseName === selectedFunctionName) {
+        if (n.lineRange[0] < earliestLine) {
+          earliestLine = n.lineRange[0];
+          definitionNodeId = n.id;
+        }
+      }
+    }
+
+    if (!definitionNodeId) {
+      return result;
+    }
+
+    // Find all nodes reachable from this single definition
+    const reachable = new Set<string>();
+    reachable.add(definitionNodeId);
+
+    const outgoing = new Map<string, string[]>();
+    for (const n of result.nodes) {
+      outgoing.set(n.id, []);
+    }
+
+    for (const e of result.edges) {
+      outgoing.get(e.source)!.push(e.target);
+    }
+
+    // BFS to find all reachable nodes from the definition
+    const queue = [definitionNodeId];
+    while (queue.length) {
+      const node = queue.shift()!;
+      for (const child of outgoing.get(node) ?? []) {
+        if (!reachable.has(child)) {
+          reachable.add(child);
+          queue.push(child);
+        }
+      }
+    }
+
+    // Include outcome nodes that are connected to reachable nodes
+    for (const e of result.edges) {
+      if (e.target.startsWith('outcome_') && reachable.has(e.source)) {
+        reachable.add(e.target);
+      }
+    }
+
+    // Create filtered result with the definition node marked as neutral
+    const filteredNodes = result.nodes
+      .filter(n => reachable.has(n.id))
+      .map(n =>
+        n.id === definitionNodeId
+          ? {...n, promiseState: 'neutral' as const}
+          : n,
+      );
+
+    const filteredEdges = result.edges.filter(
+      e => reachable.has(e.source) && reachable.has(e.target),
+    );
+
+    return {
+      nodes: filteredNodes,
+      edges: filteredEdges,
+    };
+  }, [result, selectedFunctionName]);
 
   // ── Resize drag handling ──────────────────────────────────────────────
 
@@ -482,6 +559,7 @@ function AppInner() {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error ?? 'Analysis failed');
         setResult(layoutGraph(json));
+        setSelectedFunctionName(null);
         pendingFitRef.current = true;
         setEditorOpen(false);
       } catch (err) {
@@ -594,8 +672,8 @@ function AppInner() {
       {/* ── Graph panel ──────────────────────────────────────────── */}
       <div className="graph-panel">
         <ReactFlow
-          nodes={result ? toFlowNodes(result, t, rootAnchor) : []}
-          edges={result ? toFlowEdges(result, t) : []}
+          nodes={result ? toFlowNodes(getFilteredResults(), t, rootAnchor) : []}
+          edges={result ? toFlowEdges(getFilteredResults(), t) : []}
           fitView
           fitViewOptions={{padding: FIT_VIEW_PADDING}}
           proOptions={{hideAttribution: true}}
@@ -620,6 +698,16 @@ function AppInner() {
                 </button>
                 <ThemeToggle theme={theme} onToggle={toggleTheme} t={t} />
               </div>
+            </Panel>
+          )}
+          {result && (
+            <Panel position="top-left" style={{marginTop: editorOpen ? '0' : '50px'}}>
+              <FunctionSelector
+                result={result}
+                selectedFunctionName={selectedFunctionName}
+                onSelectFunction={setSelectedFunctionName}
+                theme={theme}
+              />
             </Panel>
           )}
         </ReactFlow>

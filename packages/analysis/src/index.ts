@@ -149,7 +149,7 @@ export function analyzeSource(
   }
 
   // Fallback: if no top-level calls, use all functions as roots
-  if (!hasEntryPoint) {
+  if (!hasEntryPoint) { // TODO ezhang: fix case for when entry point is caught
     for (const [name, func] of funcMap) {
       const rootId = nextId();
       nodes.push({
