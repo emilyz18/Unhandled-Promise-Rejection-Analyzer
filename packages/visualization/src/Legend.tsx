@@ -42,11 +42,14 @@ export function Legend({theme}: {theme: Theme}) {
         minWidth: 160,
       }}>
       <div
+        onClick={() => setIsExpanded(!isExpanded)}
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           marginBottom: 8,
+          cursor: 'pointer',
+          userSelect: 'none',
         }}>
         <div
           style={{
@@ -57,23 +60,18 @@ export function Legend({theme}: {theme: Theme}) {
           }}>
           Legend
         </div>
-        <button
-          onClick={() => setIsExpanded(!isExpanded)}
+        <div
           style={{
-            background: 'transparent',
-            border: 'none',
             color: t.textMuted,
-            cursor: 'pointer',
-            padding: '4px 8px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
             fontSize: 12,
             transition: 'transform 0.2s',
             transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}>
           ▼
-        </button>
+        </div>
       </div>
       {isExpanded && (
         <>
