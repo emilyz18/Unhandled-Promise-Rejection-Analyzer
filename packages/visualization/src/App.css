@@ -105,7 +105,11 @@
 }
 
 .btn-primary:disabled {
-  cursor: wait;
+  background: #b0b0b0 !important;
+  color: #f4f4f4 !important;
+  cursor: not-allowed;
+  border: none;
+  opacity: 0.8;
 }
 
 .btn-panel {

@@ -260,4 +260,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
     path.resolve(import.meta.dirname, '..', 'src', 'fixtures', 'example.ts');
   const result = analyzeFile(path.resolve(inputPath));
   console.log(JSON.stringify(result, null, 2));
+
+  // TODO ezhang: remove this when done
+    const storagePath = path.resolve(import.meta.dirname, 'storage.json');
+  fs.writeFileSync(storagePath, JSON.stringify({ result }, null, 2), 'utf-8');
 }
