@@ -202,7 +202,9 @@ export function analyzeSource(
       const chain = getPromiseChainInfo(call);
       const isObserved = !!isAwaited || chain.isChained;
       const isPromise = returnsPromise(calleeFunc);
-
+      
+      // TODO ezhang: update promiseState, perhaps seperate neutral and void, and filter for handled function calls in ui
+      // TODO ezhang: introduce new field for conditionals??
       let promiseState: GraphNode['promiseState'];
       if (!isPromise) {
         promiseState = 'neutral';

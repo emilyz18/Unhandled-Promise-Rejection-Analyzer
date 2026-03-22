@@ -94,6 +94,7 @@ const PANEL_TRANSITION_MS = 250;
 const FIT_VIEW_PADDING = 0.12;
 const FIT_VIEW_DURATION = 400;
 const FIT_VIEW_SETTLE_MS = 100;
+const FIT_VIEW_MAX_ZOOM = 1.0; // Prevent excessive zoom for shallow trees
 const GRID_GAP = 20;
 const RESIZE_HANDLE_WIDTH = 5;
 const NODE_LABEL_PADDING = 4;
@@ -542,7 +543,7 @@ function AppInner() {
     if (!pendingFitRef.current) return;
     const id = setTimeout(() => {
       pendingFitRef.current = false;
-      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION});
+      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM});
     }, PANEL_TRANSITION_MS + FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
   }, [editorOpen, fitView]);
@@ -553,7 +554,7 @@ function AppInner() {
     if (!selectedFunctionName || !result) return;
     // Delay to allow React to render the filtered nodes
     const id = setTimeout(() => {
-      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION});
+      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM});
     }, FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
   }, [selectedFunctionName, result, fitView]);
@@ -690,7 +691,7 @@ function AppInner() {
           nodes={result ? toFlowNodes(getFilteredResults(), t, rootAnchor) : []}
           edges={result ? toFlowEdges(getFilteredResults(), t) : []}
           fitView
-          fitViewOptions={{padding: FIT_VIEW_PADDING}}
+          fitViewOptions={{padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM}}
           proOptions={{hideAttribution: true}}
           style={{background: t.bg}}>
           <Background color={t.gridColor} gap={GRID_GAP} />
