@@ -547,6 +547,17 @@ function AppInner() {
     return () => clearTimeout(id);
   }, [editorOpen, fitView]);
 
+  // ── Fit view when function selection changes ─────────────────────────
+
+  useEffect(() => {
+    if (!selectedFunctionName || !result) return;
+    // Delay to allow React to render the filtered nodes
+    const id = setTimeout(() => {
+      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION});
+    }, FIT_VIEW_SETTLE_MS);
+    return () => clearTimeout(id);
+  }, [selectedFunctionName, result, fitView]);
+
   // ── Analyze ───────────────────────────────────────────────────────────
 
   const analyze = useCallback(
