@@ -711,6 +711,8 @@ function AppInner() {
           nodes={result ? toFlowNodes(getFilteredResults(), t, rootAnchor) : []}
           edges={result ? toFlowEdges(getFilteredResults(), t) : []}
           fitView
+          minZoom={selectedFunctionName ? 0.5 : 0.1}
+          maxZoom={selectedFunctionName ? FIT_VIEW_MAX_ZOOM : 2.0}
           fitViewOptions={selectedFunctionName 
             ? {padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM}
             : {padding: FIT_VIEW_PADDING, minZoom: 0.1, maxZoom: 2.0}
