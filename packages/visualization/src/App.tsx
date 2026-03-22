@@ -191,6 +191,7 @@ function toFlowNodes(
 
   for (const n of result.nodes) {
     const lines: string[] = [n.functionName];
+    lines.push(`Line: ${n.lineRange[0]}`);
     if (n.ifCondition) lines.push(n.ifCondition);
     if (n.pathConditions.resolve.length)
       lines.push(`resolve: ${n.pathConditions.resolve.join(', ')}`);
