@@ -87,7 +87,7 @@ main();
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-const EDITOR_DEFAULT_WIDTH = 560;
+const EDITOR_DEFAULT_WIDTH = 480;
 const EDITOR_MIN_WIDTH = 300;
 const EDITOR_MAX_WIDTH = 900;
 const PANEL_TRANSITION_MS = 250;
@@ -711,8 +711,6 @@ function AppInner() {
           nodes={result ? toFlowNodes(getFilteredResults(), t, rootAnchor) : []}
           edges={result ? toFlowEdges(getFilteredResults(), t) : []}
           fitView
-          minZoom={selectedFunctionName ? 0.5 : 0.1}
-          maxZoom={selectedFunctionName ? FIT_VIEW_MAX_ZOOM : 2.0}
           fitViewOptions={selectedFunctionName 
             ? {padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM}
             : {padding: FIT_VIEW_PADDING, minZoom: 0.1, maxZoom: 2.0}
