@@ -488,7 +488,7 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
 
 function AppInner() {
   const [code, setCode] = useState('');
-  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [result, setResult] = useState<AnalysisResult | null>(null); // stores result of analysis
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [editorOpen, setEditorOpen] = useState(true);
@@ -585,7 +585,7 @@ function AppInner() {
     };
   }, [result, selectedFunctionName]);
 
-  // ── Resize drag handling ──────────────────────────────────────────────
+  // ── Resize drag handling of the editor ──────────────────────────────────────────────
 
   const onDragStart = useCallback(
     (e: React.MouseEvent) => {
@@ -665,11 +665,7 @@ function AppInner() {
           .filter(n => n.isEntryPoint)
           .sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0));
 
-        // TODO ezhang: remove after debugging
-        console.log('Entry point nodes:', entryPoints);
-        console.log('All nodes with baseFunctionName:',  layoutedResult.nodes.map(n => ({id: n.id, baseFunctionName: n.baseFunctionName, isEntryPoint: n.isEntryPoint})));
-
-        // Default to the first entry point, or null (All Functions) if there are no entry points
+        // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
         const defaultFunction = entryPoints[0]?.baseFunctionName || null;
         console.log('Setting selectedFunctionName to:', defaultFunction);
         setSelectedFunctionName(defaultFunction);
