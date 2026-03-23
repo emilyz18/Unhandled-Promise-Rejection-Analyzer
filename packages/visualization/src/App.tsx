@@ -256,7 +256,6 @@ function toFlowNodes(
   const primaryChildren = new Map<string, string[]>();
   for (const n of result.nodes) primaryChildren.set(n.id, []);
 
-  // Choose a primary parent per node so the graph behaves like a rooted tree for x layout.
   for (const n of result.nodes) {
     if (roots.some(r => r.id === n.id)) continue; // Skip root nodes
     const incEdges = incoming.get(n.id) ?? [];
