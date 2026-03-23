@@ -244,6 +244,40 @@ export function analyzeSource(
       isEntryPoint: true,
     });
 
+    // Create rejection node for the root function itself if it has rejection behavior
+    const rootRejectionInfo = rejectionInfoByFunc.get(calleeName);
+    if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
+      const rejectionNodeId = `outcome_${rootId}_${calleeName}`;
+
+      // Determine label based on rejection type
+      let rejectionLabel = '';
+      if (rootRejectionInfo.rejectionType === 'throw') {
+        rejectionLabel = 'throw Error';
+      } else if (rootRejectionInfo.rejectionType === 'reject') {
+        rejectionLabel = 'reject(err)';
+      } else {
+        rejectionLabel = 'throw / reject';
+      }
+
+      nodes.push({
+        id: rejectionNodeId,
+        functionName: rejectionLabel,
+        baseFunctionName: `${calleeName}_rejection`,
+        filePath: fileName,
+        callLine: rootRejectionInfo.firstRejectionLine,
+        promiseState: 'rejected',
+        pathConditions: {resolve: [], reject: []},
+      });
+
+      edges.push({
+        id: `e_${rootId}_${rejectionNodeId}`,
+        source: rootId,
+        target: rejectionNodeId,
+      });
+
+      rejectionNodesByTree.set(`${rootId}_${calleeName}`, rejectionNodeId);
+    }
+
     expandFunction(rootId, func, new Set([calleeName]), rootId);
   }
   
@@ -259,6 +293,41 @@ export function analyzeSource(
         promiseState: 'neutral',
         pathConditions: {resolve: [], reject: []},
       });
+
+      // Create rejection node for the root function itself if it has rejection behavior
+      const rootRejectionInfo = rejectionInfoByFunc.get(name);
+      if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
+        const rejectionNodeId = `outcome_${rootId}_${name}`;
+
+        // Determine label based on rejection type
+        let rejectionLabel = '';
+        if (rootRejectionInfo.rejectionType === 'throw') {
+          rejectionLabel = 'throw Error';
+        } else if (rootRejectionInfo.rejectionType === 'reject') {
+          rejectionLabel = 'reject(err)';
+        } else {
+          rejectionLabel = 'throw / reject';
+        }
+
+        nodes.push({
+          id: rejectionNodeId,
+          functionName: rejectionLabel,
+          baseFunctionName: `${name}_rejection`,
+          filePath: fileName,
+          callLine: rootRejectionInfo.firstRejectionLine,
+          promiseState: 'rejected',
+          pathConditions: {resolve: [], reject: []},
+        });
+
+        edges.push({
+          id: `e_${rootId}_${rejectionNodeId}`,
+          source: rootId,
+          target: rejectionNodeId,
+        });
+
+        rejectionNodesByTree.set(`${rootId}_${name}`, rejectionNodeId);
+      }
+
       expandFunction(rootId, func, new Set([name]), rootId);
     }
   }
