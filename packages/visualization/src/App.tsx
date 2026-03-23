@@ -13,9 +13,11 @@ import '@xyflow/react/dist/style.css';
 import CodeMirror from '@uiw/react-codemirror';
 import {javascript} from '@codemirror/lang-javascript';
 import type {AnalysisResult} from '../../types.ts';
-import {Legend} from './Legend.tsx';
+import {Legend} from './components/legend/Legend.tsx';
+import {FunctionSelector} from './components/function-selector/FunctionSelector.tsx';
 import {layoutGraph} from './layoutGraph.ts';
 import {type Theme, tokens} from './theme.ts';
+import './App.css';
 
 // ── Default example code ─────────────────────────────────────────────────────
 
@@ -92,6 +94,7 @@ const PANEL_TRANSITION_MS = 250;
 const FIT_VIEW_PADDING = 0.12;
 const FIT_VIEW_DURATION = 400;
 const FIT_VIEW_SETTLE_MS = 100;
+const FIT_VIEW_MAX_ZOOM = 1.0; // Prevent excessive zoom for shallow trees
 const GRID_GAP = 20;
 const RESIZE_HANDLE_WIDTH = 5;
 const NODE_LABEL_PADDING = 4;
@@ -117,15 +120,10 @@ function ThemeToggle({
     <button
       onClick={onToggle}
       title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+      className="btn-secondary"
       style={{
-        background: 'none',
-        border: `1px solid ${t.btnSecBorder}`,
-        borderRadius: 4,
-        cursor: 'pointer',
         fontSize: 15,
-        fontFamily: FONT_MONO,
-        padding: '4px 10px',
-        lineHeight: 1.2,
+        borderColor: t.btnSecBorder,
         color: t.textMuted,
       }}>
       {theme === 'light' ? '\u263E' : '\u2600'}
@@ -421,6 +419,7 @@ function AppInner() {
   const [editorWidth, setEditorWidth] = useState(EDITOR_DEFAULT_WIDTH);
   const [dragging, setDragging] = useState(false);
   const [theme, setTheme] = useState<Theme>('light');
+  const [selectedFunctionName, setSelectedFunctionName] = useState<string | null>(null);
   const pendingFitRef = useRef(false);
   const {fitView} = useReactFlow();
 
@@ -429,6 +428,85 @@ function AppInner() {
     () => setTheme(prev => (prev === 'light' ? 'dark' : 'light')),
     [],
   );
+
+  // Filter nodes and edges based on selected function
+  const getFilteredResults = useCallback((): AnalysisResult => {
+    if (!result || !selectedFunctionName) {
+      return result || {nodes: [], edges: []};
+    }
+
+    // Find the function definition node (earliest occurrence by line number)
+    let definitionNodeId: string | null = null;
+    let earliestLine = Number.POSITIVE_INFINITY;
+
+    for (const n of result.nodes) {
+      // Use baseFunctionName with full signature (e.g., "fetchUser(id)")
+      if (n.baseFunctionName === selectedFunctionName) {
+        if (n.lineRange[0] < earliestLine) {
+          earliestLine = n.lineRange[0];
+          definitionNodeId = n.id;
+        }
+      }
+    }
+
+    if (!definitionNodeId) {
+      return result;
+    }
+
+    // Find all nodes reachable from this single definition
+    const reachable = new Set<string>();
+    reachable.add(definitionNodeId);
+
+    const outgoing = new Map<string, string[]>();
+    for (const n of result.nodes) {
+      outgoing.set(n.id, []);
+    }
+
+    for (const e of result.edges) {
+      outgoing.get(e.source)!.push(e.target);
+    }
+
+    // BFS to find all reachable nodes from the definition
+    const queue = [definitionNodeId];
+    while (queue.length) {
+      const node = queue.shift()!;
+      for (const child of outgoing.get(node) ?? []) {
+        if (!reachable.has(child)) {
+          reachable.add(child);
+          queue.push(child);
+        }
+      }
+    }
+
+    // Include outcome nodes that are connected to reachable nodes
+    for (const e of result.edges) {
+      if (e.target.startsWith('outcome_') && reachable.has(e.source)) {
+        reachable.add(e.target);
+      }
+    }
+
+    // Get the definition node to find its cleanest display name
+    const definitionNode = result.nodes.find(n => n.id === definitionNodeId);
+    const cleanFunctionName = definitionNode?.baseFunctionName || selectedFunctionName;
+    // Create filtered result with the definition node marked as neutral
+    // and use the clean function name for display
+    const filteredNodes = result.nodes
+      .filter(n => reachable.has(n.id))
+      .map(n =>
+        n.id === definitionNodeId
+          ? {...n, promiseState: 'neutral' as const, functionName: cleanFunctionName}
+          : n,
+      );
+
+    const filteredEdges = result.edges.filter(
+      e => reachable.has(e.source) && reachable.has(e.target),
+    );
+
+    return {
+      nodes: filteredNodes,
+      edges: filteredEdges,
+    };
+  }, [result, selectedFunctionName]);
 
   // ── Resize drag handling ──────────────────────────────────────────────
 
@@ -465,10 +543,21 @@ function AppInner() {
     if (!pendingFitRef.current) return;
     const id = setTimeout(() => {
       pendingFitRef.current = false;
-      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION});
+      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM});
     }, PANEL_TRANSITION_MS + FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
   }, [editorOpen, fitView]);
+
+  // ── Fit view when function selection changes ─────────────────────────
+
+  useEffect(() => {
+    if (!selectedFunctionName || !result) return;
+    // Delay to allow React to render the filtered nodes
+    const id = setTimeout(() => {
+      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM});
+    }, FIT_VIEW_SETTLE_MS);
+    return () => clearTimeout(id);
+  }, [selectedFunctionName, result, fitView]);
 
   // ── Analyze ───────────────────────────────────────────────────────────
 
@@ -486,6 +575,7 @@ function AppInner() {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error ?? 'Analysis failed');
         setResult(layoutGraph(json));
+        setSelectedFunctionName(null);
         pendingFitRef.current = true;
         setEditorOpen(false);
       } catch (err) {
@@ -499,76 +589,43 @@ function AppInner() {
 
   return (
     <div
-      style={{
-        display: 'flex',
-        width: '100%',
-        height: '100%',
-        background: t.bg,
-      }}>
+      className="app-container"
+      style={{background: t.bg}}>
       {/* ── Editor panel ─────────────────────────────────────────── */}
       <div
+        className={`editor-panel ${dragging ? 'dragging' : ''}`}
         style={{
           width: editorOpen ? editorWidth : 0,
           minWidth: editorOpen ? editorWidth : 0,
-          overflow: 'hidden',
-          transition: dragging
-            ? 'none'
-            : `width ${PANEL_TRANSITION_MS}ms ease, min-width ${PANEL_TRANSITION_MS}ms ease`,
-          display: 'flex',
-          flexDirection: 'column',
           background: t.editorBg,
-          position: 'relative',
         }}>
         <div
-          style={{
-            padding: '12px 16px 8px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderBottom: `1px solid ${t.border}`,
-          }}>
-          <span
-            style={{
-              fontFamily: FONT_MONO,
-              fontSize: 13,
-              fontWeight: 600,
-              color: t.text,
-            }}>
+          className="editor-header"
+          style={{borderColor: t.border}}>
+          <span className="editor-title" style={{color: t.text}}>
             Source
           </span>
-          <div style={{display: 'flex', gap: 8, alignItems: 'center'}}>
+          <div className="editor-controls">
             <ThemeToggle theme={theme} onToggle={toggleTheme} t={t} />
             <button
               onClick={() => setCode(EXAMPLE_CODE)}
+              className="btn-secondary"
               style={{
-                background: 'none',
-                border: `1px solid ${t.btnSecBorder}`,
-                borderRadius: 4,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontFamily: FONT_MONO,
+                borderColor: t.btnSecBorder,
                 color: t.textMuted,
-                padding: '4px 10px',
               }}>
               Load example
             </button>
             <button
               onClick={() => setEditorOpen(false)}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: 16,
-                color: t.textMuted,
-                lineHeight: 1,
-                padding: '0 2px',
-              }}>
+              className="btn-close"
+              style={{color: t.textMuted}}>
               {'\u2715'}
             </button>
           </div>
         </div>
 
-        <div style={{flex: 1, overflow: 'auto'}}>
+        <div className="editor-content">
           <CodeMirror
             value={code}
             onChange={setCode}
@@ -587,39 +644,24 @@ function AppInner() {
         </div>
 
         <div
+          className="editor-footer"
           style={{
-            padding: '10px 16px',
-            borderTop: `1px solid ${t.border}`,
-            display: 'flex',
-            gap: 8,
-            alignItems: 'center',
+            borderColor: t.border,
           }}>
           <button
             onClick={() => analyze(code)}
             disabled={loading || !code.trim()}
+            className="btn-primary"
             style={{
-              padding: '6px 16px',
-              fontFamily: FONT_MONO,
-              fontSize: 12,
               background: loading ? t.textFaint : t.btnBg,
               color: t.btnText,
-              border: 'none',
-              borderRadius: 4,
-              cursor: loading ? 'wait' : 'pointer',
             }}>
             {loading ? 'Analyzing...' : 'Analyze'}
           </button>
 
           {error && (
             <span
-              style={{
-                color: '#DC2626',
-                fontSize: 11,
-                fontFamily: FONT_MONO,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
+              className="editor-error"
               title={error}>
               {error}
             </span>
@@ -629,16 +671,10 @@ function AppInner() {
         {/* ── Resize handle ──────────────────────────────────────── */}
         <div
           onMouseDown={onDragStart}
+          className="resize-handle"
           style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            width: RESIZE_HANDLE_WIDTH,
-            height: '100%',
-            cursor: 'col-resize',
             background: dragging ? t.border : 'transparent',
-            borderRight: `1px solid ${t.border}`,
-            zIndex: 10,
+            borderColor: t.border,
           }}
           onMouseEnter={e => (e.currentTarget.style.background = t.border)}
           onMouseLeave={e =>
@@ -650,12 +686,12 @@ function AppInner() {
       </div>
 
       {/* ── Graph panel ──────────────────────────────────────────── */}
-      <div style={{flex: 1, position: 'relative'}}>
+      <div className="graph-panel">
         <ReactFlow
-          nodes={result ? toFlowNodes(result, t, rootAnchor) : []}
-          edges={result ? toFlowEdges(result, t) : []}
+          nodes={result ? toFlowNodes(getFilteredResults(), t, rootAnchor) : []}
+          edges={result ? toFlowEdges(getFilteredResults(), t) : []}
           fitView
-          fitViewOptions={{padding: FIT_VIEW_PADDING}}
+          fitViewOptions={{padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM}}
           proOptions={{hideAttribution: true}}
           style={{background: t.bg}}>
           <Background color={t.gridColor} gap={GRID_GAP} />
@@ -665,19 +701,14 @@ function AppInner() {
           </Panel>
           {!editorOpen && (
             <Panel position="top-left">
-              <div style={{display: 'flex', gap: 6}}>
+              <div className="editor-button-group">
                 <button
                   onClick={() => setEditorOpen(true)}
+                  className="btn-panel"
                   style={{
-                    padding: '6px 12px',
-                    fontFamily: FONT_MONO,
-                    fontSize: 11,
                     background: t.panelBg,
                     color: t.textMuted,
-                    border: `1px solid ${t.border}`,
-                    borderRadius: 4,
-                    cursor: 'pointer',
-                    boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+                    borderColor: t.border,
                   }}>
                   Editor
                 </button>
@@ -685,24 +716,23 @@ function AppInner() {
               </div>
             </Panel>
           )}
+          {result && (
+            <Panel position="top-left" style={{marginTop: editorOpen ? '0' : '50px'}}>
+              <FunctionSelector
+                result={result}
+                selectedFunctionName={selectedFunctionName}
+                onSelectFunction={setSelectedFunctionName}
+                theme={theme}
+              />
+            </Panel>
+          )}
         </ReactFlow>
 
         {!result && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              pointerEvents: 'none',
-            }}>
+          <div className="graph-placeholder">
             <span
-              style={{
-                fontFamily: FONT_MONO,
-                fontSize: 13,
-                color: t.textFaint,
-              }}>
+              className="graph-placeholder-text"
+              style={{color: t.textFaint}}>
               Write code and press Analyze to visualize promise flow
             </span>
           </div>

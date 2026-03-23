@@ -95,6 +95,17 @@ function getDirectCalls(container: Node): Node[] {
   return calls;
 }
 
+/** Extract function signature with parameter names (e.g., "fetchUser(id)") */
+function getFunctionSignature(funcNode: Node): string {
+  if (Node.isFunctionDeclaration(funcNode)) {
+    const name = funcNode.getName();
+    const params = funcNode.getParameters();
+    const paramNames = params.map(p => p.getName()).join(', ');
+    return `${name}(${paramNames})`;
+  }
+  return '';
+}
+
 // ── Core analysis ────────────────────────────────────────────────────────────
 
 export function analyzeSource(
@@ -139,6 +150,7 @@ export function analyzeSource(
     nodes.push({
       id: rootId,
       functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
+      baseFunctionName: getFunctionSignature(func) || calleeName,
       filePath: fileName,
       lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
       promiseState: 'neutral',
@@ -149,12 +161,13 @@ export function analyzeSource(
   }
 
   // Fallback: if no top-level calls, use all functions as roots
-  if (!hasEntryPoint) {
+  if (!hasEntryPoint) { // TODO ezhang: fix case for when entry point is caught
     for (const [name, func] of funcMap) {
       const rootId = nextId();
       nodes.push({
         id: rootId,
-        functionName: name,
+        functionName: getFunctionSignature(func) || name,
+        baseFunctionName: name,
         filePath: fileName,
         lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
         promiseState: 'neutral',
@@ -189,7 +202,9 @@ export function analyzeSource(
       const chain = getPromiseChainInfo(call);
       const isObserved = !!isAwaited || chain.isChained;
       const isPromise = returnsPromise(calleeFunc);
-
+      
+      // TODO ezhang: update promiseState, perhaps seperate neutral and void, and filter for handled function calls in ui
+      // TODO ezhang: introduce new field for conditionals??
       let promiseState: GraphNode['promiseState'];
       if (!isPromise) {
         promiseState = 'neutral';
@@ -204,6 +219,7 @@ export function analyzeSource(
       nodes.push({
         id: nodeId,
         functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
+        baseFunctionName: getFunctionSignature(calleeFunc) || calleeName,
         filePath: fileName,
         lineRange: [line, line],
         promiseState,
