@@ -3,7 +3,7 @@ export interface GraphNode {
   functionName: string;
   baseFunctionName: string; // Original function name without arguments
   filePath: string;
-  lineRange: [number, number];
+  callLine?: number; // Line number where the function is called
   promiseState:
     | 'neutral'
     | 'unobserved'
@@ -20,6 +20,7 @@ export interface GraphNode {
   // Optional metadata
   position?: {x: number; y: number};
   ifCondition?: string;
+  isEntryPoint?: boolean; // Whether this is an explicitly called entry point function
 }
 
 export interface GraphEdge {
