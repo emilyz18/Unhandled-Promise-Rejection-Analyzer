@@ -5,7 +5,7 @@ export interface GraphNode {
   filePath: string;
   callLine?: number; // Line number where the function is called
   promiseState:
-    | 'void'
+    | 'void' // TODO ezhang: there shouldn't exist a case where a void function has no children in the graph. In that case, it means that the void function has no problematic function calls, so the node shouldn't appear at all.
     | 'unobserved'
     | 'resolved'
     | 'rejected'
