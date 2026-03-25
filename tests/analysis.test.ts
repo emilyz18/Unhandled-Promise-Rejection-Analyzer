@@ -41,7 +41,7 @@ describe('analyzeSource', () => {
     `;
     const result = analyzeSource(code);
     expect(result.nodes).toHaveLength(2);
-    expect(result.nodes.map(n => n.functionName).sort()).toEqual(['a', 'b']);
+    expect(result.nodes.map(n => n.functionName).sort()).toEqual(['a()', 'b()']);
   });
 
   it('builds edges for function calls', () => {

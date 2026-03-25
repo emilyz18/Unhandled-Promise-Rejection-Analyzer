@@ -4,9 +4,9 @@ import type {
   SymbolicExecutionState,
   SymbolicExecutor,
 } from './types.ts';
-import type {AnalysisResult, GraphNode, GraphEdge } from '../../types.ts';
+import type {AnalysisResult, GraphNode, GraphEdge} from '../../types.ts';
 import path from 'node:path';
-import fs, { stat } from 'node:fs';
+import fs from 'node:fs';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -410,94 +410,81 @@ function processStatements(
     return;
   }
 }
-// ── Core analysis ────────────────────────────────────────────────────────────
 
-export function analyzeSource(
-  code: string,
-  fileName: string = 'input.ts',
-): AnalysisResult {
-  const project = new Project({useInMemoryFileSystem: true});
-  const sourceFile = project.createSourceFile(fileName, code);
+/** Detect rejection/throw points in a function and return info about them. */
+function detectRejectionInfo(func: Node): {
+  hasRejection: boolean;
+  rejectionType: 'throw' | 'reject' | 'both';
+  firstRejectionLine: number;
+} {
+  let hasThrow = false;
+  let hasReject = false;
+  let firstRejectionLine = 0;
 
-  // Collect all function declarations by name
-  const funcMap = new Map<string, Node>();
-  for (const func of sourceFile.getFunctions()) {
-    const name = func.getName();
-    if (name) funcMap.set(name, func);
-  }
-
-  const nodes: GraphNode[] = [];
-  const edges: GraphEdge[] = [];
-  let counter = 0;
-  const nextId = () => `n${counter++}`;
-
-  // ── Entry point detection ──────────────────────────────────────────────
-
-  // Find top-level expression statements that call known functions (e.g. `main()`)
-  let hasEntryPoint = false;
-  for (const stmt of sourceFile.getStatements()) {
-    if (!Node.isExpressionStatement(stmt)) continue;
-    const expr = stmt.getExpression();
-    if (!Node.isCallExpression(expr)) continue;
-
-    const calleeName = expr.getExpression().getText();
-    const func = funcMap.get(calleeName);
-    if (!func) continue;
-
-    const executor = symbolicExecution(func);
-    const line = func.getStartLineNumber();
-
-    hasEntryPoint = true;
-    const rootId = nextId();
-    const args = expr
-      .getArguments()
-      .map(a => a.getText())
-      .join(', ');
-
-    // Find state at this call line
-    const stateAtCall = executor.states.find(s => s.line === line);
-    const pathConds = stateAtCall?.pathConditions ?? [];
-
-    nodes.push({
-      id: rootId,
-      functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
-      baseFunctionName: getFunctionSignature(func) || calleeName,
-      filePath: fileName,
-      lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
-      promiseState: 'neutral',
-      pathConditions: pathConds,
-    });
-
-    expandFunction(rootId, func, new Set([calleeName]), pathConds);
-  }
-
-  // Fallback: if no top-level calls, use all functions as roots
-  if (!hasEntryPoint) { // TODO ezhang: fix case for when entry point is caught
-    for (const [name, func] of funcMap) {
-      const rootId = nextId();
-
-      const executor = symbolicExecution(func);
-      const line = func.getStartLineNumber();
-
-      // Find state at this call line
-      const stateAtCall = executor.states.find(s => s.line === line);
-      const pathConds = stateAtCall?.pathConditions ?? [];
-
-      nodes.push({
-        id: rootId,
-        functionName: getFunctionSignature(func) || name,
-        baseFunctionName: name,
-        filePath: fileName,
-        lineRange: [func.getStartLineNumber(), func.getEndLineNumber()],
-        promiseState: 'neutral',
-        pathConditions: pathConds,
-      });
-      expandFunction(rootId, func, new Set([name]), pathConds);
+  // Check for throw statements (only direct throws, not in nested functions)
+  const throws = func.getDescendantsOfKind(SyntaxKind.ThrowStatement);
+  for (const throwStmt of throws) {
+    if (!isInNestedFunction(throwStmt, func)) {
+      hasThrow = true;
+      if (!firstRejectionLine) {
+        firstRejectionLine = throwStmt.getStartLineNumber();
+      }
     }
   }
 
+  // Check for reject() calls in Promise constructor
+  const newPromises = func.getDescendantsOfKind(SyntaxKind.NewExpression).filter(n => n.getExpression().getText() === 'Promise');
+  for (const newPromise of newPromises) {
+    const args = newPromise.getArguments();
+    if (args.length > 0) {
+      const callback = args[0];
+      // Look for reject() calls in the callback
+      const rejectCalls = callback.getDescendantsOfKind(SyntaxKind.CallExpression).filter(call => {
+        const expr = call.getExpression();
+        return expr.getText() === 'reject';
+      });
+      if (rejectCalls.length > 0) {
+        hasReject = true;
+        if (!firstRejectionLine) {
+          firstRejectionLine = rejectCalls[0].getStartLineNumber();
+        }
+      }
+    }
+  }
+
+  let rejectionType: 'throw' | 'reject' | 'both' = 'throw';
+  if (hasThrow && hasReject) {
+    rejectionType = 'both';
+  } else if (hasReject) {
+    rejectionType = 'reject';
+  }
+
+  return {
+    hasRejection: hasThrow || hasReject,
+    rejectionType,
+    firstRejectionLine,
+  };
+}
+
+/** Check if a node is inside a nested function relative to the given container. */
+// TODO ezhang: currently it is checking for  a function's own rejection behaviour, not any nested callbacks. We may need to update this
+function isInNestedFunction(node: Node, container: Node): boolean {
+  let current = node.getParent();
+  while (current && current !== container) {
+    if (
+      Node.isFunctionDeclaration(current) ||
+      Node.isFunctionExpression(current) ||
+      Node.isArrowFunction(current)
+    ) {
+      return true;
+    }
+    current = current.getParent();
+  }
+  return false;
+}
+
 function symbolicExecution(func: Node): SymbolicExecutor {
-  const executor: SymbolicExecutor = { states: [] };
+  const executor: SymbolicExecutor = {states: []};
   if (!Node.isFunctionDeclaration(func)) return executor;
 
   const state: SymbolicExecutionState = {
@@ -521,12 +508,155 @@ function symbolicExecution(func: Node): SymbolicExecutor {
   return executor;
 }
 
+// ── Core analysis ────────────────────────────────────────────────────────────
+
+export function analyzeSource(
+  code: string,
+  fileName: string = 'input.ts',
+): AnalysisResult {
+  const project = new Project({useInMemoryFileSystem: true});
+  const sourceFile = project.createSourceFile(fileName, code);
+
+  // Collect all function declarations by name
+  const funcMap = new Map<string, Node>();
+  for (const func of sourceFile.getFunctions()) {
+    const name = func.getName();
+    if (name) funcMap.set(name, func);
+  }
+
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  let counter = 0;
+  const nextId = () => `n${counter++}`;
+
+  // ── Track rejection info for all functions upfront ─────────────────────
+
+  const rejectionInfoByFunc = new Map<string, ReturnType<typeof detectRejectionInfo>>();
+
+  for (const [funcName, func] of funcMap) {
+    const rejectionInfo = detectRejectionInfo(func);
+    rejectionInfoByFunc.set(funcName, rejectionInfo);
+  }
+
+  // ── Map to track rejection nodes per tree ──────────────────────────────
+  // Key: `${rootId}_${functionName}`, Value: rejection node ID
+  const rejectionNodesByTree = new Map<string, string>();
+
+  // Helper to get rejection label from rejection type
+  function getRejectionLabel(rejectionType: 'throw' | 'reject' | 'both'): string {
+    if (rejectionType === 'throw') return 'throw Error';
+    if (rejectionType === 'reject') return 'reject(err)';
+    return 'throw / reject';
+  }
+
+  // Helper to create rejection node for a function in a specific tree
+  function createRejectionNodeForRoot(rootId: string, funcName: string, rejectionInfo: ReturnType<typeof detectRejectionInfo>) {
+    const rejectionNodeId = `outcome_${rootId}_${funcName}`;
+    const treeKey = `${rootId}_${funcName}`;
+
+    nodes.push({
+      id: rejectionNodeId,
+      functionName: getRejectionLabel(rejectionInfo.rejectionType),
+      baseFunctionName: `${funcName}_rejection`,
+      filePath: fileName,
+      callLine: rejectionInfo.firstRejectionLine,
+      promiseState: 'rejected',
+      pathConditions: [],
+    });
+
+    edges.push({
+      id: `e_${rootId}_${rejectionNodeId}`,
+      source: rootId,
+      target: rejectionNodeId,
+    });
+
+    rejectionNodesByTree.set(treeKey, rejectionNodeId);
+  }
+
+  // ── Entry point detection ──────────────────────────────────────────────
+
+  // Find top-level expression statements that call known functions (e.g. `main()`)
+  const entryPoints = new Set<string>();
+
+  for (const stmt of sourceFile.getStatements()) {
+    if (!Node.isExpressionStatement(stmt)) continue;
+    const expr = stmt.getExpression();
+    if (!Node.isCallExpression(expr)) continue;
+
+    const calleeName = expr.getExpression().getText();
+    const func = funcMap.get(calleeName);
+    if (!func) continue;
+
+    entryPoints.add(calleeName);
+    const executor = symbolicExecution(func);
+    const line = func.getStartLineNumber();
+
+    const rootId = nextId();
+    const args = expr
+      .getArguments()
+      .map(a => a.getText())
+      .join(', ');
+
+    // Find state at this call line
+    const stateAtCall = executor.states.find(s => s.line === line);
+    const pathConds = stateAtCall?.pathConditions ?? [];
+
+    nodes.push({
+      id: rootId,
+      functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
+      baseFunctionName: getFunctionSignature(func) || calleeName,
+      filePath: fileName,
+      callLine: expr.getStartLineNumber(),
+      promiseState: 'neutral',
+      pathConditions: pathConds,
+      isEntryPoint: true,
+    });
+
+    const rootRejectionInfo = rejectionInfoByFunc.get(calleeName);
+    if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
+      createRejectionNodeForRoot(rootId, calleeName, rootRejectionInfo);
+    }
+
+    expandFunction(rootId, func, new Set([calleeName]), rootId, pathConds);
+  }
+
+  // No top-level calls: use every function as its own root (legacy fallback).
+  // When entry points exist, avoid duplicate roots so each function appears once per call tree.
+  if (entryPoints.size === 0) {
+    for (const [name, func] of funcMap) {
+      const rootId = nextId();
+
+      const executor = symbolicExecution(func);
+      const line = func.getStartLineNumber();
+
+      const stateAtCall = executor.states.find(s => s.line === line);
+      const pathConds = stateAtCall?.pathConditions ?? [];
+
+      nodes.push({
+        id: rootId,
+        functionName: getFunctionSignature(func) || name,
+        baseFunctionName: getFunctionSignature(func) || name,
+        filePath: fileName,
+        promiseState: 'neutral',
+        pathConditions: pathConds,
+      });
+
+      const rootRejectionInfo = rejectionInfoByFunc.get(name);
+      if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
+        createRejectionNodeForRoot(rootId, name, rootRejectionInfo);
+      }
+
+      expandFunction(rootId, func, new Set([name]), rootId, pathConds);
+    }
+  }
+
   // ── Recursive tree builder ─────────────────────────────────────────────
 
   function expandFunction(
     parentId: string,
     func: Node,
     visited: Set<string>,
+    rootId: string,
     parentPathConditions: string[],
   ) {
     const calls = getDirectCalls(func);
@@ -576,7 +706,7 @@ function symbolicExecution(func: Node): SymbolicExecutor {
         functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
         baseFunctionName: getFunctionSignature(calleeFunc) || calleeName,
         filePath: fileName,
-        lineRange: [line, line],
+        callLine: line,
         promiseState,
         pathConditions: pathConds,
       });
@@ -587,12 +717,42 @@ function symbolicExecution(func: Node): SymbolicExecutor {
         target: nodeId,
       });
 
+      // Create rejection node for this function in this tree (if not already created)
+      const rejectionInfo = rejectionInfoByFunc.get(calleeName);
+      if (rejectionInfo && rejectionInfo.hasRejection) {
+        const treeKey = `${rootId}_${calleeName}`;
+        
+        if (!rejectionNodesByTree.has(treeKey)) {
+          const rejectionNodeId = `outcome_${rootId}_${calleeName}`;
+
+          nodes.push({
+            id: rejectionNodeId,
+            functionName: getRejectionLabel(rejectionInfo.rejectionType),
+            baseFunctionName: `${calleeName}_rejection`,
+            filePath: fileName,
+            callLine: rejectionInfo.firstRejectionLine,
+            promiseState: 'rejected',
+            pathConditions: [],
+          });
+
+          rejectionNodesByTree.set(treeKey, rejectionNodeId);
+        }
+
+        // Create edge from this call to the rejection node
+        const rejectionNodeId = rejectionNodesByTree.get(treeKey)!;
+        edges.push({
+          id: `e_${nodeId}_${rejectionNodeId}`,
+          source: nodeId,
+          target: rejectionNodeId,
+        });
+      }
+
       // Recurse into callee if not already on this path (cycle prevention)
       // Pass merged path conditions to child
       if (!visited.has(calleeName)) {
         const pathVisited = new Set(visited);
         pathVisited.add(calleeName);
-        expandFunction(nodeId, calleeFunc, pathVisited, pathConds);
+        expandFunction(nodeId, calleeFunc, pathVisited, rootId, pathConds);
       }
     }
   }
@@ -614,4 +774,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
     path.resolve(import.meta.dirname, '..', 'src', 'fixtures', 'example.ts');
   const result = analyzeFile(path.resolve(inputPath));
   console.log(JSON.stringify(result, null, 2));
+
+  // TODO ezhang: remove this when done
+    const storagePath = path.resolve(import.meta.dirname, 'storage.json');
+  fs.writeFileSync(storagePath, JSON.stringify({ result }, null, 2), 'utf-8');
 }

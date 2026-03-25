@@ -31,7 +31,7 @@ export function FunctionSelector({
 
       // Use baseFunctionName with full signature (e.g., "fetchUser(id)")
       if (n.baseFunctionName && !functionMap.has(n.baseFunctionName)) {
-        functionMap.set(n.baseFunctionName, n.lineRange[0]);
+        functionMap.set(n.baseFunctionName, n.callLine ?? 0);
       }
     }
 
