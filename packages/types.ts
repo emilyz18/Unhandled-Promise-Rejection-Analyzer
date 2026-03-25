@@ -5,7 +5,7 @@ export interface GraphNode {
   filePath: string;
   callLine?: number; // Line number where the function is called
   promiseState:
-    | 'neutral'
+    | 'void'
     | 'unobserved'
     | 'resolved'
     | 'rejected'
