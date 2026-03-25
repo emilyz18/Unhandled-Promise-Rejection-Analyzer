@@ -192,10 +192,8 @@ function toFlowNodes(
   for (const n of result.nodes) {
     const lines: string[] = [n.functionName];
     if (n.ifCondition) lines.push(n.ifCondition);
-    if (n.pathConditions.resolve.length)
-      lines.push(`resolve: ${n.pathConditions.resolve.join(', ')}`);
-    if (n.pathConditions.reject.length)
-      lines.push(`reject: ${n.pathConditions.reject.join(', ')}`);
+    if (n.pathConditions.length)
+      lines.push(`${n.pathConditions.join(', ')}`);
 
     const maxLineChars = Math.max(...lines.map(l => l.length));
     const widthCh = Math.max(
