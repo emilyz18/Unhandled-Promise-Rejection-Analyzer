@@ -711,34 +711,35 @@ export function analyzeSource(
     expandFunction(rootId, func, new Set([calleeName]), rootId, pathConds);
   }
 
-  // No top-level calls: use every function as its own root (legacy fallback).
-  // When entry points exist, avoid duplicate roots so each function appears once per call tree.
-  if (entryPoints.size === 0) {
-    for (const [name, func] of funcMap) {
-      const rootId = nextId();
+  // Create root nodes for functions that are not entry points.
+  // This allows viewing each function independently in "All Functions" mode.
+  for (const [name, func] of funcMap) {
+    if (entryPoints.has(name)) continue; // Skip entry points, already added above
 
-      const executor = symbolicExecution(func);
-      const line = func.getStartLineNumber();
+    const rootId = nextId();
 
-      const stateAtCall = executor.states.find(s => s.line === line);
-      const pathConds = filterControlFlowConditions(stateAtCall?.pathConditions ?? []);
+    const executor = symbolicExecution(func);
+    const line = func.getStartLineNumber();
 
-      nodes.push({
-        id: rootId,
-        functionName: getFunctionSignature(func) || name,
-        baseFunctionName: getFunctionSignature(func) || name,
-        filePath: fileName,
-        promiseState: 'neutral',
-        pathConditions: pathConds,
-      });
+    const stateAtCall = executor.states.find(s => s.line === line);
+    const pathConds = filterControlFlowConditions(stateAtCall?.pathConditions ?? []);
 
-      const rootRejectionInfo = rejectionInfoByFunc.get(name);
-      if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
-        createRejectionNodeForRoot(rootId, name, rootRejectionInfo);
-      }
+    nodes.push({
+      id: rootId,
+      functionName: getFunctionSignature(func) || name,
+      baseFunctionName: getFunctionSignature(func) || name,
+      filePath: fileName,
+      callLine: line,
+      promiseState: 'neutral',
+      pathConditions: pathConds,
+    });
 
-      expandFunction(rootId, func, new Set([name]), rootId, pathConds);
+    const rootRejectionInfo = rejectionInfoByFunc.get(name);
+    if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
+      createRejectionNodeForRoot(rootId, name, rootRejectionInfo);
     }
+
+    expandFunction(rootId, func, new Set([name]), rootId, pathConds);
   }
 
   // ── Recursive tree builder ─────────────────────────────────────────────
