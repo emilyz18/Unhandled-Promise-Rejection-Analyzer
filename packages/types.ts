@@ -12,10 +12,7 @@ export interface GraphNode {
     | 'unresolved'
     | 'handled'
     | 'unhandled';
-  pathConditions: {
-    resolve: string[];
-    reject: string[];
-  };
+  pathConditions: string[];
 
     // Optional metadata
   position?: {x: number; y: number};

@@ -63,7 +63,10 @@ function notifyUser(userId: number, message: string): void {
     .catch(e => console.error('Notify failed:', e));
 
   // UNHANDLED
-  fetchUser(userId).then(u => saveAuditLog(`notified:${u.id}`));
+  let x = 1;
+  if (x > 0) {  
+    fetchUser(userId).then(u => saveAuditLog(`notified:${u.id}`));
+  }
 
   // UNOBSERVED
   fetchPermissions(userId);
@@ -89,7 +92,10 @@ async function main() {
   loadUserProfile(7);
 
   // normal function call
-  notifyUser(1, 'Your session is expiring');
+  let y = 2;
+  if (y > 1) {
+    notifyUser(1, 'Your session is expiring');
+  }
 }
 
 main();

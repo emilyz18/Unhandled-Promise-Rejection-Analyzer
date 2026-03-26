@@ -65,6 +65,13 @@ function notifyUser(userId: number, message: string): void {
     .then((u) => console.log(\`Notifying \${u.name}: \${message}\`))
     .catch((e) => console.error("Notify failed:", e));
 
+
+  let x = 1;
+  if (x > 0) {  
+    fetchUser(userId).then(u => saveAuditLog(\`notified:\${u.id}\`));
+  }
+
+
   fetchPermissions(userId);
 }
 
@@ -78,8 +85,11 @@ async function main() {
   const ok = await authorizeAction(1, -5, "write");
   console.log(ok);
 
-  loadUserProfile(7);
-  notifyUser(1, "Your session is expiring");
+  let y = 2;
+  if (y > 1) {
+    notifyUser(1, 'Your session is expiring');
+  }
+   notifyUser(1, "Your session is expiring");
 }
 
 main();
@@ -191,10 +201,8 @@ function toFlowNodes(
     const lines: string[] = [n.functionName];
     if (n.callLine) lines.push(`Line: ${n.callLine}`);
     if (n.ifCondition) lines.push(n.ifCondition);
-    if (n.pathConditions.resolve.length)
-      lines.push(`resolve: ${n.pathConditions.resolve.join(', ')}`);
-    if (n.pathConditions.reject.length)
-      lines.push(`reject: ${n.pathConditions.reject.join(', ')}`);
+    if (n.pathConditions.length)
+      lines.push(`${n.pathConditions.join(', ')}`);
 
     const maxLineChars = Math.max(...lines.map(l => l.length));
     const widthCh = Math.max(

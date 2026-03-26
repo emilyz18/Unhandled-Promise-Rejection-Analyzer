@@ -1,4 +1,9 @@
 import {Project, SyntaxKind, Node} from 'ts-morph';
+import type {
+  SymbolicValue,
+  SymbolicExecutionState,
+  SymbolicExecutor,
+} from './types.ts';
 import type {AnalysisResult, GraphNode, GraphEdge} from '../../types.ts';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -106,23 +111,392 @@ function getFunctionSignature(funcNode: Node): string {
   return '';
 }
 
+/** Filter out control flow markers (try, catch, finally, throw:) from path conditions */
+function filterControlFlowConditions(conditions: string[]): string[] {
+  return conditions.filter(
+    pc => !pc.startsWith('try') && !pc.startsWith('catch') && !pc.startsWith('finally') && !pc.startsWith('throw:')
+  );
+}
+function cloneSymbolicValue(value: SymbolicValue): SymbolicValue {
+  if (value.kind === 'object') {
+    return {
+      kind: 'object',
+      value: Object.fromEntries(
+        Object.entries(value.value).map(([k, v]) => [k, cloneSymbolicValue(v)]),
+      ),
+    };
+  }
+
+  if (value.kind === 'array') {
+    return {
+      kind: 'array',
+      value: value.value.map(cloneSymbolicValue),
+    };
+  }
+
+  if (value.kind === 'expr') {
+    return {
+      kind: 'expr',
+      value: {
+        operator: value.value.operator,
+        operands: value.value.operands.map(cloneSymbolicValue),
+      },
+    };
+  }
+
+  // literal and variable clone directly
+  return { ...value };
+}
+
+function symbolicVariable(name: string): SymbolicValue {
+  return { kind: 'variable', value: name };
+}
+
+function symbolicLiteral(value: string | number | boolean | null | undefined): SymbolicValue {
+  return { kind: 'literal', value };
+}
+
+function symbolicExpression(operator: string, operands: SymbolicValue[]): SymbolicValue {
+  return { kind: 'expr', value: { operator, operands } };
+}
+
+function evaluateExpression(expr: Node, state: SymbolicExecutionState): SymbolicValue {
+  switch (expr.getKind()) {
+    case SyntaxKind.StringLiteral:
+      return symbolicLiteral(expr.getText().slice(1, -1));
+    case SyntaxKind.NumericLiteral:
+      return symbolicLiteral(Number(expr.getText()));
+    case SyntaxKind.TrueKeyword:
+      return symbolicLiteral(true);
+    case SyntaxKind.FalseKeyword:
+      return symbolicLiteral(false);
+    case SyntaxKind.NullKeyword:
+      return symbolicLiteral(null);
+    case SyntaxKind.UndefinedKeyword:
+      return symbolicLiteral(undefined);
+    case SyntaxKind.ObjectLiteralExpression: {
+      if (!Node.isObjectLiteralExpression(expr)) {
+        return { kind: 'object', value: {} };
+      }
+      const props: Record<string, SymbolicValue> = {};
+      for (const p of expr.getProperties()) {
+        if (Node.isPropertyAssignment(p)) {
+          const key = p.getName();
+          const valueNode = p.getInitializer();
+          props[key] = valueNode
+            ? evaluateExpression(valueNode, state)
+            : symbolicVariable(key);
+        } else if (Node.isShorthandPropertyAssignment(p)) {
+          const key = p.getName();
+          props[key] = state.state.get(key) ?? symbolicVariable(key);
+        }
+      }
+      return { kind: 'object', value: props };
+    }
+    case SyntaxKind.ArrayLiteralExpression: {
+      if (!Node.isArrayLiteralExpression(expr)) {
+        return { kind: 'array', value: [] };
+      }
+      const items = expr.getElements().map((el) => {
+        if (Node.isExpression(el)) {
+          return evaluateExpression(el, state);
+        }
+        return symbolicLiteral(undefined);
+      });
+      return { kind: 'array', value: items };
+    }
+    case SyntaxKind.PropertyAccessExpression: {
+      if (!Node.isPropertyAccessExpression(expr)) {
+        return symbolicVariable(expr.getText());
+      }
+      const objectValue = evaluateExpression((expr as any).getExpression(), state);
+      const propName = expr.getName();
+      if (objectValue.kind === 'object' && propName in objectValue.value) {
+        return cloneSymbolicValue(objectValue.value[propName]);
+      }
+      return symbolicVariable(expr.getText());
+    }
+    case SyntaxKind.ElementAccessExpression: {
+      if (!Node.isElementAccessExpression(expr)) {
+        return symbolicVariable(expr.getText());
+      }
+      const objectValue = evaluateExpression(expr.getExpression(), state);
+      const indexExpr = expr.getArgumentExpression();
+      if (!indexExpr) {
+        return symbolicVariable(expr.getText());
+      }
+      const indexValue = evaluateExpression(indexExpr, state);
+      if (objectValue.kind === 'array' && indexValue.kind === 'literal' && typeof indexValue.value === 'number') {
+        const index = indexValue.value;
+        return objectValue.value[index]
+          ? cloneSymbolicValue(objectValue.value[index])
+          : symbolicVariable(expr.getText());
+      }
+      if (objectValue.kind === 'object' && indexValue.kind === 'literal' && typeof indexValue.value === 'string') {
+        const key = String(indexValue.value);
+        return objectValue.value[key]
+          ? cloneSymbolicValue(objectValue.value[key])
+          : symbolicVariable(expr.getText());
+      }
+      return symbolicVariable(expr.getText());
+    }
+    case SyntaxKind.Identifier: {
+      const name = expr.getText();
+      const found = state.state.get(name);
+      return found ? cloneSymbolicValue(found) : symbolicVariable(name);
+    }
+    case SyntaxKind.AwaitExpression: {
+      if (!Node.isAwaitExpression(expr)) {
+        return symbolicVariable(expr.getText());
+      }
+      const funcName = expr.getExpression().getText();
+      const inner = evaluateExpression(expr.getExpression(), state);
+      return symbolicExpression(`await ${funcName}`, [inner]);
+    }
+    case SyntaxKind.ArrowFunction: {
+      if (!Node.isArrowFunction(expr)) {
+        return symbolicVariable(expr.getText());
+      }
+      const inner = evaluateExpression(expr.getBody(), state);
+      return symbolicExpression(`anonymous ()`, [inner]);
+    }
+    case SyntaxKind.CallExpression: {
+      if (!Node.isCallExpression(expr)) {
+        return symbolicVariable(expr.getText());
+      }
+      const funcName = expr.getExpression().getText();
+      const args = expr.getArguments().map(arg => evaluateExpression(arg, state));
+      return symbolicExpression(funcName, args);
+    }
+    case SyntaxKind.BinaryExpression: {
+      if (!Node.isBinaryExpression(expr)) {
+        return symbolicVariable(expr.getText());
+      }
+      const left = evaluateExpression(expr.getLeft(), state);
+      const right = evaluateExpression(expr.getRight(), state);
+      const operator = expr.getOperatorToken().getText();
+      return symbolicExpression(operator, [left, right]);
+    }
+    default:
+      return symbolicVariable(expr.getText());
+  }
+}
+
+function cloneState(state: SymbolicExecutionState): SymbolicExecutionState {
+  const copied = new Map<string, SymbolicValue>();
+  for (const [k, v] of state.state.entries()) {
+    copied.set(k, cloneSymbolicValue(v));
+  }
+  return {
+    line: state.line,
+    state: copied,
+    pathConditions: [...state.pathConditions],
+  };
+}
+
+function processStatements(
+  container: Node | undefined,
+  state: SymbolicExecutionState,
+  executor: SymbolicExecutor,
+): void {
+  // Empty lines
+  if (!container) return;
+
+  // Create copy of state for this statement to avoid mutating parent paths when branching
+  const clonedState = cloneState(state)
+
+  // Update line number for current statement
+  clonedState.line = container.getStartLineNumber();
+
+  if (Node.isBlock(container)) {
+    for (const stmt of container.getStatements()) {
+      executor.states.push(clonedState);
+      processStatements(stmt, cloneState(clonedState), executor);
+    }
+    return;
+  }
+
+  if (Node.isIfStatement(container)) {
+    const condText = container.getExpression().getText();
+    clonedState.pathConditions.push(`(${condText})`);
+    executor.states.push(clonedState);
+    processStatements(container.getThenStatement(), cloneState(clonedState), executor);
+
+    const elseStmt = container.getElseStatement();
+    if (elseStmt) {
+      clonedState.pathConditions.push(`!(${condText})`);
+      executor.states.push(clonedState);
+      processStatements(elseStmt, cloneState(clonedState), executor);
+    }
+    return;
+  }
+
+  if (Node.isVariableStatement(container)) {
+    for (const decl of container.getDeclarationList().getDeclarations()) {
+      const name = decl.getName();
+      const init = decl.getInitializer();
+      clonedState.state.set(
+        name,
+        init ? evaluateExpression(init, clonedState) : symbolicVariable(name),
+      );
+    }
+    executor.states.push(clonedState);
+    return;
+  }
+
+  if (Node.isExpressionStatement(container)) {
+    const expr = container.getExpression();
+    if (Node.isBinaryExpression(expr) && expr.getOperatorToken().getText() === '=') {
+      const left = expr.getLeft();
+      if (Node.isIdentifier(left)) {
+        const name = left.getText();
+        const rightValue = evaluateExpression(expr.getRight(), clonedState);
+        clonedState.state.set(name, rightValue);
+        executor.states.push(clonedState);
+      }
+    } else if (Node.isAwaitExpression(expr)) {
+      const awaited = evaluateExpression(expr, clonedState);
+      clonedState.state.set(`__await_${clonedState.line}`, awaited);
+      executor.states.push(clonedState);
+    } else if (Node.isCallExpression(expr)) {
+      // Handle function calls in expressions
+      const callValue = evaluateExpression(expr, clonedState);
+      clonedState.state.set(`__call_${clonedState.line}`, callValue);
+      // Function calls might have side effects, so we track the state
+      executor.states.push(clonedState);
+    } else if (Node.isArrowFunction(expr)) {
+      const callValue = evaluateExpression(expr, clonedState);
+      clonedState.state.set(`__anonymous_${clonedState.line}`, callValue);
+      // Function calls might have side effects, so we track the state
+      executor.states.push(clonedState);
+    }
+    return;
+  }
+
+  if (Node.isFunctionDeclaration(container)) {
+    const funcName = container.getName();
+    if (funcName) {
+      // Add function to symbolic state as a variable (could be enhanced to store function signature)
+      clonedState.state.set(funcName, symbolicVariable(funcName));
+      executor.states.push(clonedState);
+    }
+    return;
+  }
+
+  if (Node.isTryStatement(container)) {
+    // Process try block
+    clonedState.pathConditions.push('try');
+    processStatements(container.getTryBlock(), cloneState(clonedState), executor);
+
+    // Process catch clause if present
+    const catchClause = container.getCatchClause();
+    if (catchClause) {
+      clonedState.pathConditions.push('catch');
+      // Add caught exception variable if present
+      const variableDecl = catchClause.getVariableDeclaration();
+      if (variableDecl) {
+        const varName = variableDecl.getName();
+        clonedState.state.set(varName, symbolicVariable('error'));
+      }
+      processStatements(catchClause.getBlock(), cloneState(clonedState), executor);
+    }
+
+    // Process finally block if present
+    const finallyBlock = container.getFinallyBlock();
+    if (finallyBlock) {
+      clonedState.pathConditions.push('finally');
+      processStatements(finallyBlock, cloneState(clonedState), executor);
+    }
+    return;
+  }
+
+  if (Node.isThrowStatement(container)) {
+    // Track throw statements in path conditions
+    clonedState.pathConditions.push(`throw:${container.getExpression()?.getText() ?? 'error'}`);
+    executor.states.push(clonedState);
+    return;
+  }
+}
+
+/** Extract the condition from an if statement that contains a rejection statement */
+function extractIfConditionForRejection(rejectionNode: Node): string | null {
+  let current: Node | undefined = rejectionNode;
+  
+  // Walk up the tree to find the parent IfStatement
+  while (current) {
+    const parent = current.getParent();
+    if (!parent) break;
+    
+    // Check if parent is an IfStatement
+    if (Node.isIfStatement(parent)) {
+      const condition = parent.getExpression();
+      if (condition) {
+        return condition.getText();
+      }
+      // Found the if statement, stop searching
+      return null;
+    }
+    
+    // Check if the parent is a Block and its parent is an IfStatement (for nested blocks)
+    if (Node.isBlock(parent)) {
+      const blockParent = parent.getParent();
+      if (blockParent && Node.isIfStatement(blockParent)) {
+        const condition = blockParent.getExpression();
+        if (condition) {
+          return condition.getText();
+        }
+        return null;
+      }
+    }
+    
+    current = parent;
+  }
+  
+  return null;
+}
+
 /** Detect rejection/throw points in a function and return info about them. */
 function detectRejectionInfo(func: Node): {
   hasRejection: boolean;
   rejectionType: 'throw' | 'reject' | 'both';
   firstRejectionLine: number;
+  rejectionPathConditions: string[];
 } {
   let hasThrow = false;
   let hasReject = false;
   let firstRejectionLine = 0;
+  let rejectionPathConditions: string[] = [];
+
+  // Run symbolic execution to capture path conditions leading to rejection
+  const executor = symbolicExecution(func);
 
   // Check for throw statements (only direct throws, not in nested functions)
   const throws = func.getDescendantsOfKind(SyntaxKind.ThrowStatement);
   for (const throwStmt of throws) {
     if (!isInNestedFunction(throwStmt, func)) {
       hasThrow = true;
+      const throwLine = throwStmt.getStartLineNumber();
       if (!firstRejectionLine) {
-        firstRejectionLine = throwStmt.getStartLineNumber();
+        firstRejectionLine = throwLine;
+        // Try to extract condition from parent if statement
+        const ifCondition = extractIfConditionForRejection(throwStmt);
+        if (ifCondition) {
+          rejectionPathConditions = [ifCondition];
+        } else {
+          // Fall back to symbolic execution
+          let bestState = executor.states[0];
+          let bestLineDiff = Math.abs((bestState?.line ?? 0) - throwLine);
+          for (const state of executor.states) {
+            const lineDiff = Math.abs((state.line ?? 0) - throwLine);
+            if (lineDiff < bestLineDiff) {
+              bestState = state;
+              bestLineDiff = lineDiff;
+            }
+          }
+          if (bestState) {
+            rejectionPathConditions = filterControlFlowConditions(bestState.pathConditions);
+          }
+        }
       }
     }
   }
@@ -140,8 +514,29 @@ function detectRejectionInfo(func: Node): {
       });
       if (rejectCalls.length > 0) {
         hasReject = true;
+        const rejectCall = rejectCalls[0];
+        const rejectLine = rejectCall.getStartLineNumber();
         if (!firstRejectionLine) {
-          firstRejectionLine = rejectCalls[0].getStartLineNumber();
+          firstRejectionLine = rejectLine;
+          // Try to extract condition from parent if statement
+          const ifCondition = extractIfConditionForRejection(rejectCall);
+          if (ifCondition) {
+            rejectionPathConditions = [ifCondition];
+          } else {
+            // Fall back to symbolic execution
+            let bestState = executor.states[0];
+            let bestLineDiff = Math.abs((bestState?.line ?? 0) - rejectLine);
+            for (const state of executor.states) {
+              const lineDiff = Math.abs((state.line ?? 0) - rejectLine);
+              if (lineDiff < bestLineDiff) {
+                bestState = state;
+                bestLineDiff = lineDiff;
+              }
+            }
+            if (bestState) {
+              rejectionPathConditions = filterControlFlowConditions(bestState.pathConditions);
+            }
+          }
         }
       }
     }
@@ -158,6 +553,7 @@ function detectRejectionInfo(func: Node): {
     hasRejection: hasThrow || hasReject,
     rejectionType,
     firstRejectionLine,
+    rejectionPathConditions,
   };
 }
 
@@ -176,6 +572,31 @@ function isInNestedFunction(node: Node, container: Node): boolean {
     current = current.getParent();
   }
   return false;
+}
+
+function symbolicExecution(func: Node): SymbolicExecutor {
+  const executor: SymbolicExecutor = {states: []};
+  if (!Node.isFunctionDeclaration(func)) return executor;
+
+  const state: SymbolicExecutionState = {
+    line: func.getStartLineNumber(),
+    state: new Map(),
+    pathConditions: [],
+  };
+
+  for (const param of func.getParameters()) {
+    const name = param.getName();
+    state.state.set(name, symbolicVariable(name));
+  }
+
+  executor.states.push(cloneState(state));
+
+  const body = func.getBody();
+  if (body && Node.isBlock(body)) {
+    processStatements(body, state, executor);
+  }
+
+  return executor;
 }
 
 // ── Core analysis ────────────────────────────────────────────────────────────
@@ -231,7 +652,7 @@ export function analyzeSource(
       filePath: fileName,
       callLine: rejectionInfo.firstRejectionLine,
       promiseState: 'rejected',
-      pathConditions: {resolve: [], reject: []},
+      pathConditions: rejectionInfo.rejectionPathConditions,
     });
 
     edges.push({
@@ -258,11 +679,18 @@ export function analyzeSource(
     if (!func) continue;
 
     entryPoints.add(calleeName);
+    const executor = symbolicExecution(func);
+    const line = func.getStartLineNumber();
+
     const rootId = nextId();
     const args = expr
       .getArguments()
       .map(a => a.getText())
       .join(', ');
+
+    // Find state at this call line
+    const stateAtCall = executor.states.find(s => s.line === line);
+    const pathConds = filterControlFlowConditions(stateAtCall?.pathConditions ?? []);
 
     nodes.push({
       id: rootId,
@@ -275,43 +703,58 @@ export function analyzeSource(
       isEntryPoint: true,
     });
 
-    // Create rejection node for the root function itself if it has rejection behavior
     const rootRejectionInfo = rejectionInfoByFunc.get(calleeName);
     if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
       createRejectionNodeForRoot(rootId, calleeName, rootRejectionInfo);
     }
 
-    expandFunction(rootId, func, new Set([calleeName]), rootId);
+    expandFunction(rootId, func, new Set([calleeName]), rootId, pathConds);
   }
-  
-  // Always add root nodes for all other functions (not entry points) for "All Functions" view
+
+  // Create root nodes for functions that are not entry points.
+  // This allows viewing each function independently in "All Functions" mode.
   for (const [name, func] of funcMap) {
-    if (!entryPoints.has(name)) {
-      const rootId = nextId();
-      nodes.push({
-        id: rootId,
-        functionName: getFunctionSignature(func) || name,
-        baseFunctionName: getFunctionSignature(func) || name,
-        filePath: fileName,
-        promiseState: 'synchronous',
-        pathConditions: {resolve: [], reject: []},
-      });
+    if (entryPoints.has(name)) continue; // Skip entry points, already added above
 
-      // Create rejection node for the root function itself if it has rejection behavior
-      const rootRejectionInfo = rejectionInfoByFunc.get(name);
-      if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
-        createRejectionNodeForRoot(rootId, name, rootRejectionInfo);
-      }
+    const rootId = nextId();
 
-      expandFunction(rootId, func, new Set([name]), rootId);
+    const executor = symbolicExecution(func);
+    const line = func.getStartLineNumber();
+
+    const stateAtCall = executor.states.find(s => s.line === line);
+    const pathConds = filterControlFlowConditions(stateAtCall?.pathConditions ?? []);
+
+    nodes.push({
+      id: rootId,
+      functionName: getFunctionSignature(func) || name,
+      baseFunctionName: getFunctionSignature(func) || name,
+      filePath: fileName,
+      callLine: line,
+      promiseState: 'synchronous',
+      pathConditions: pathConds,
+    });
+
+    const rootRejectionInfo = rejectionInfoByFunc.get(name);
+    if (rootRejectionInfo && rootRejectionInfo.hasRejection) {
+      createRejectionNodeForRoot(rootId, name, rootRejectionInfo);
     }
+
+    expandFunction(rootId, func, new Set([name]), rootId, pathConds);
   }
 
   // ── Recursive tree builder ─────────────────────────────────────────────
 
-  function expandFunction(parentId: string, func: Node, visited: Set<string>, rootId: string) {
+  function expandFunction(
+    parentId: string,
+    func: Node,
+    visited: Set<string>,
+    rootId: string,
+    parentPathConditions: string[],
+  ) {
     const calls = getDirectCalls(func);
-
+    // TODO jjpzhang: ideally symbolic execution should be done once but it doesn't seem to work rn, need to think more on this
+    const executor = symbolicExecution(func);
+    
     for (const call of calls) {
       if (!Node.isCallExpression(call)) continue;
 
@@ -325,6 +768,10 @@ export function analyzeSource(
         .getArguments()
         .map(a => a.getText())
         .join(', ');
+
+      // Find state at this call line
+      const stateAtCall = executor.states.find(s => s.line === line);
+      const pathConds = filterControlFlowConditions([...parentPathConditions, ...stateAtCall?.pathConditions ?? []]);
 
       // ── Determine promise status for this call site ──
       const callParent = call.getParent();
@@ -352,7 +799,7 @@ export function analyzeSource(
         filePath: fileName,
         callLine: line,
         promiseState,
-        pathConditions: {resolve: [], reject: []},
+        pathConditions: pathConds,
       });
 
       edges.push({
@@ -376,7 +823,7 @@ export function analyzeSource(
             filePath: fileName,
             callLine: rejectionInfo.firstRejectionLine,
             promiseState: 'rejected',
-            pathConditions: {resolve: [], reject: []},
+            pathConditions: rejectionInfo.rejectionPathConditions,
           });
 
           rejectionNodesByTree.set(treeKey, rejectionNodeId);
@@ -392,10 +839,11 @@ export function analyzeSource(
       }
 
       // Recurse into callee if not already on this path (cycle prevention)
+      // Pass merged path conditions to child
       if (!visited.has(calleeName)) {
         const pathVisited = new Set(visited);
         pathVisited.add(calleeName);
-        expandFunction(nodeId, calleeFunc, pathVisited, rootId);
+        expandFunction(nodeId, calleeFunc, pathVisited, rootId, pathConds);
       }
     }
   }
