@@ -5,7 +5,7 @@ export interface GraphNode {
   filePath: string;
   callLine?: number; // Line number where the function is called
   promiseState:
-    | 'neutral'
+    | 'synchronous' // TODO ezhang: there shouldn't exist a case where a synchronous function has no children in the graph. In that case, it means that the synchronous function has no problematic function calls, so the node shouldn't appear at all.
     | 'unobserved'
     | 'resolved'
     | 'rejected'
@@ -17,7 +17,7 @@ export interface GraphNode {
     reject: string[];
   };
 
-  // Optional metadata
+    // Optional metadata
   position?: {x: number; y: number};
   ifCondition?: string;
   isEntryPoint?: boolean; // Whether this is an explicitly called entry point function

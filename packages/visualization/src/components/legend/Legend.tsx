@@ -8,16 +8,16 @@ export function Legend({theme}: {theme: Theme}) {
 
   const legendItems = [
     {
-      label: 'neutral',
+      label: 'synchronous',
       bg: t.nodeNeutralBg,
       border: t.nodeNeutralBorder,
-      description: 'No promise issues',
+      description: 'Go inside this function to fix promise issues',
     },
     {
       label: 'unhandled',
       bg: t.nodeUnhandledBg,
       border: t.nodeUnhandledBorder,
-      description: 'A promise is created but its result is ignored',
+      description: 'Awaited but not handled, a rejection may propagate uncaught',
     },
     {
       label: 'unobserved',
