@@ -1,0 +1,36 @@
+/* ── Function selector container ──────────────────────────────────────────── */
+
+.function-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  font-family: monospace;
+  font-size: 11px;
+}
+
+/* ── Label ─────────────────────────────────────────────────────────────────── */
+
+.function-selector-label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── Dropdown ──────────────────────────────────────────────────────────────── */
+
+.function-selector-dropdown {
+  padding: 4px 8px;
+  border: 1px solid;
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 11px;
+  cursor: pointer;
+  min-width: 140px;
+}
+
+.function-selector-dropdown:focus {
+  outline: none;
+}
