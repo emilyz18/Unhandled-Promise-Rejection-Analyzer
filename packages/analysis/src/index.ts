@@ -110,6 +110,13 @@ function getFunctionSignature(funcNode: Node): string {
   }
   return '';
 }
+
+/** Filter out control flow markers (try, catch, finally, throw:) from path conditions */
+function filterControlFlowConditions(conditions: string[]): string[] {
+  return conditions.filter(
+    pc => !pc.startsWith('try') && !pc.startsWith('catch') && !pc.startsWith('finally') && !pc.startsWith('throw:')
+  );
+}
 function cloneSymbolicValue(value: SymbolicValue): SymbolicValue {
   if (value.kind === 'object') {
     return {
@@ -416,18 +423,29 @@ function detectRejectionInfo(func: Node): {
   hasRejection: boolean;
   rejectionType: 'throw' | 'reject' | 'both';
   firstRejectionLine: number;
+  rejectionPathConditions: string[];
 } {
   let hasThrow = false;
   let hasReject = false;
   let firstRejectionLine = 0;
+  let rejectionPathConditions: string[] = [];
+
+  // Run symbolic execution to capture path conditions leading to rejection
+  const executor = symbolicExecution(func);
 
   // Check for throw statements (only direct throws, not in nested functions)
   const throws = func.getDescendantsOfKind(SyntaxKind.ThrowStatement);
   for (const throwStmt of throws) {
     if (!isInNestedFunction(throwStmt, func)) {
       hasThrow = true;
+      const throwLine = throwStmt.getStartLineNumber();
       if (!firstRejectionLine) {
-        firstRejectionLine = throwStmt.getStartLineNumber();
+        firstRejectionLine = throwLine;
+        // Find the state at or before this throw line
+        const stateAtThrow = executor.states.find(s => s.pathConditions.some(pc => pc.startsWith('throw')));
+        if (stateAtThrow) {
+          rejectionPathConditions = filterControlFlowConditions(stateAtThrow.pathConditions);
+        }
       }
     }
   }
@@ -445,8 +463,14 @@ function detectRejectionInfo(func: Node): {
       });
       if (rejectCalls.length > 0) {
         hasReject = true;
+        const rejectLine = rejectCalls[0].getStartLineNumber();
         if (!firstRejectionLine) {
-          firstRejectionLine = rejectCalls[0].getStartLineNumber();
+          firstRejectionLine = rejectLine;
+          // Find the state at or before this reject line
+          const stateAtReject = executor.states.find(s => s.pathConditions.some(pc => pc.startsWith('throw')));
+          if (stateAtReject) {
+            rejectionPathConditions = filterControlFlowConditions(stateAtReject.pathConditions);
+          }
         }
       }
     }
@@ -463,6 +487,7 @@ function detectRejectionInfo(func: Node): {
     hasRejection: hasThrow || hasReject,
     rejectionType,
     firstRejectionLine,
+    rejectionPathConditions,
   };
 }
 
@@ -561,7 +586,7 @@ export function analyzeSource(
       filePath: fileName,
       callLine: rejectionInfo.firstRejectionLine,
       promiseState: 'rejected',
-      pathConditions: [],
+      pathConditions: rejectionInfo.rejectionPathConditions,
     });
 
     edges.push({
@@ -599,7 +624,7 @@ export function analyzeSource(
 
     // Find state at this call line
     const stateAtCall = executor.states.find(s => s.line === line);
-    const pathConds = stateAtCall?.pathConditions ?? [];
+    const pathConds = filterControlFlowConditions(stateAtCall?.pathConditions ?? []);
 
     nodes.push({
       id: rootId,
@@ -630,7 +655,7 @@ export function analyzeSource(
       const line = func.getStartLineNumber();
 
       const stateAtCall = executor.states.find(s => s.line === line);
-      const pathConds = stateAtCall?.pathConditions ?? [];
+      const pathConds = filterControlFlowConditions(stateAtCall?.pathConditions ?? []);
 
       nodes.push({
         id: rootId,
@@ -679,7 +704,7 @@ export function analyzeSource(
 
       // Find state at this call line
       const stateAtCall = executor.states.find(s => s.line === line);
-      const pathConds = [...parentPathConditions, ...stateAtCall?.pathConditions ?? []];
+      const pathConds = filterControlFlowConditions([...parentPathConditions, ...stateAtCall?.pathConditions ?? []]);
 
       // ── Determine promise status for this call site ──
       const callParent = call.getParent();
@@ -732,7 +757,7 @@ export function analyzeSource(
             filePath: fileName,
             callLine: rejectionInfo.firstRejectionLine,
             promiseState: 'rejected',
-            pathConditions: [],
+            pathConditions: rejectionInfo.rejectionPathConditions,
           });
 
           rejectionNodesByTree.set(treeKey, rejectionNodeId);
