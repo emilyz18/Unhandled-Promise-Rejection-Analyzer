@@ -238,8 +238,9 @@ export function analyzeFile(filePath: string): AnalysisResult {
 // CLI entry point
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const inputPath =
-    process.argv[2] ||
-    path.resolve(import.meta.dirname, '..', 'src', 'fixtures', 'example.ts');
+    process.argv[2]
+    ? path.resolve(import.meta.dirname, '..', 'src', 'fixtures', process.argv[2])
+    : path.resolve(import.meta.dirname, '..', 'src', 'fixtures', 'example.ts');
   const result = analyzeFile(path.resolve(inputPath));
   console.log(JSON.stringify(result, null, 2));
 }
