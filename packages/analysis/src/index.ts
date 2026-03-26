@@ -698,8 +698,8 @@ export function analyzeSource(
       baseFunctionName: getFunctionSignature(func) || calleeName,
       filePath: fileName,
       callLine: expr.getStartLineNumber(),
-      promiseState: 'neutral',
-      pathConditions: pathConds,
+      promiseState: 'synchronous',
+      pathConditions: {resolve: [], reject: []},
       isEntryPoint: true,
     });
 
@@ -730,7 +730,7 @@ export function analyzeSource(
       baseFunctionName: getFunctionSignature(func) || name,
       filePath: fileName,
       callLine: line,
-      promiseState: 'neutral',
+      promiseState: 'synchronous',
       pathConditions: pathConds,
     });
 
@@ -780,11 +780,10 @@ export function analyzeSource(
       const isObserved = !!isAwaited || chain.isChained;
       const isPromise = returnsPromise(calleeFunc);
       
-      // TODO ezhang: update promiseState, perhaps seperate neutral and void, and filter for handled function calls in ui
       // TODO ezhang: introduce new field for conditionals??
       let promiseState: GraphNode['promiseState'];
       if (!isPromise) {
-        promiseState = 'neutral';
+        promiseState = 'synchronous';
       } else if (!isObserved) {
         promiseState = 'unobserved';
       } else if (isAwaited) {
