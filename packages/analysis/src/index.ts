@@ -270,7 +270,7 @@ export function analyzeSource(
       baseFunctionName: getFunctionSignature(func) || calleeName,
       filePath: fileName,
       callLine: expr.getStartLineNumber(),
-      promiseState: 'void',
+      promiseState: 'synchronous',
       pathConditions: {resolve: [], reject: []},
       isEntryPoint: true,
     });
@@ -293,7 +293,7 @@ export function analyzeSource(
         functionName: getFunctionSignature(func) || name,
         baseFunctionName: getFunctionSignature(func) || name,
         filePath: fileName,
-        promiseState: 'void',
+        promiseState: 'synchronous',
         pathConditions: {resolve: [], reject: []},
       });
 
@@ -336,7 +336,7 @@ export function analyzeSource(
       // TODO ezhang: introduce new field for conditionals??
       let promiseState: GraphNode['promiseState'];
       if (!isPromise) {
-        promiseState = 'void';
+        promiseState = 'synchronous';
       } else if (!isObserved) {
         promiseState = 'unobserved';
       } else if (isAwaited) {
