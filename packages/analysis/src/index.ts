@@ -418,6 +418,43 @@ function processStatements(
   }
 }
 
+/** Extract the condition from an if statement that contains a rejection statement */
+function extractIfConditionForRejection(rejectionNode: Node): string | null {
+  let current: Node | undefined = rejectionNode;
+  
+  // Walk up the tree to find the parent IfStatement
+  while (current) {
+    const parent = current.getParent();
+    if (!parent) break;
+    
+    // Check if parent is an IfStatement
+    if (Node.isIfStatement(parent)) {
+      const condition = parent.getExpression();
+      if (condition) {
+        return condition.getText();
+      }
+      // Found the if statement, stop searching
+      return null;
+    }
+    
+    // Check if the parent is a Block and its parent is an IfStatement (for nested blocks)
+    if (Node.isBlock(parent)) {
+      const blockParent = parent.getParent();
+      if (blockParent && Node.isIfStatement(blockParent)) {
+        const condition = blockParent.getExpression();
+        if (condition) {
+          return condition.getText();
+        }
+        return null;
+      }
+    }
+    
+    current = parent;
+  }
+  
+  return null;
+}
+
 /** Detect rejection/throw points in a function and return info about them. */
 function detectRejectionInfo(func: Node): {
   hasRejection: boolean;
@@ -441,10 +478,24 @@ function detectRejectionInfo(func: Node): {
       const throwLine = throwStmt.getStartLineNumber();
       if (!firstRejectionLine) {
         firstRejectionLine = throwLine;
-        // Find the state at or before this throw line
-        const stateAtThrow = executor.states.find(s => s.pathConditions.some(pc => pc.startsWith('throw')));
-        if (stateAtThrow) {
-          rejectionPathConditions = filterControlFlowConditions(stateAtThrow.pathConditions);
+        // Try to extract condition from parent if statement
+        const ifCondition = extractIfConditionForRejection(throwStmt);
+        if (ifCondition) {
+          rejectionPathConditions = [ifCondition];
+        } else {
+          // Fall back to symbolic execution
+          let bestState = executor.states[0];
+          let bestLineDiff = Math.abs((bestState?.line ?? 0) - throwLine);
+          for (const state of executor.states) {
+            const lineDiff = Math.abs((state.line ?? 0) - throwLine);
+            if (lineDiff < bestLineDiff) {
+              bestState = state;
+              bestLineDiff = lineDiff;
+            }
+          }
+          if (bestState) {
+            rejectionPathConditions = filterControlFlowConditions(bestState.pathConditions);
+          }
         }
       }
     }
@@ -463,13 +514,28 @@ function detectRejectionInfo(func: Node): {
       });
       if (rejectCalls.length > 0) {
         hasReject = true;
-        const rejectLine = rejectCalls[0].getStartLineNumber();
+        const rejectCall = rejectCalls[0];
+        const rejectLine = rejectCall.getStartLineNumber();
         if (!firstRejectionLine) {
           firstRejectionLine = rejectLine;
-          // Find the state at or before this reject line
-          const stateAtReject = executor.states.find(s => s.pathConditions.some(pc => pc.startsWith('throw')));
-          if (stateAtReject) {
-            rejectionPathConditions = filterControlFlowConditions(stateAtReject.pathConditions);
+          // Try to extract condition from parent if statement
+          const ifCondition = extractIfConditionForRejection(rejectCall);
+          if (ifCondition) {
+            rejectionPathConditions = [ifCondition];
+          } else {
+            // Fall back to symbolic execution
+            let bestState = executor.states[0];
+            let bestLineDiff = Math.abs((bestState?.line ?? 0) - rejectLine);
+            for (const state of executor.states) {
+              const lineDiff = Math.abs((state.line ?? 0) - rejectLine);
+              if (lineDiff < bestLineDiff) {
+                bestState = state;
+                bestLineDiff = lineDiff;
+              }
+            }
+            if (bestState) {
+              rejectionPathConditions = filterControlFlowConditions(bestState.pathConditions);
+            }
           }
         }
       }
