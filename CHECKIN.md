@@ -321,8 +321,6 @@ The Promise Analyzer reduced debugging time by ~56% and substantially improved u
 
 ## Plans for Final Video (Possible Draft Version)
 
-**Deadline: Brian**
-
 - Explain the goal of the project and what the visualization is doing
 - Explain the nodes in the graph (e.g., edges are function calls, nodes have line numbers and conditions, etc.)
 - Talk about user studies and how we updated our project:
