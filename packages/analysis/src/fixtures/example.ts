@@ -64,7 +64,7 @@ function notifyUser(userId: number, message: string): void {
 
   // UNHANDLED
   let x = 1;
-  if (x > 0) {  
+  if (x > 0) {
     fetchUser(userId).then(u => saveAuditLog(`notified:${u.id}`));
   }
 
