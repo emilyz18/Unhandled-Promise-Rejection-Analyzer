@@ -234,3 +234,117 @@ No major changes to Check-in 5 goals
   - E.g. if we call same function twice in main, those presumably should be different edges in the call graph, so we want to differentiate the first and second
 - It would be fine to leave out the things we considered out of scope, specifically 3,4,5. 2 would be good to have from a user perspective but not required. 1 isn't really useful without having 2.
 - Having end-to-end tests could be useful for TAs to prove that our data structure is verified
+
+# Check-In 5
+
+## Research Questions
+
+- **RQ1:** How easily can users correctly classify types of problematic promises using the tool?
+- **RQ2:** How interpretable is the visualization for users looking to fix problematic promises in their code?
+
+## Study Design
+
+We conducted a task-based user study with **2 participants** recruited from CPSC 310 and CPSC 319, ensuring baseline familiarity with TypeScript and Promises. The task domain was UBC course registration to control for domain knowledge.
+
+**Materials:** `registration.ts`, a ~140-line TypeScript file containing 3 seeded bugs (an unhandled `await`, a `.then()` without `.catch()`, and a fire-and-forget call). Participants had **5 minutes per condition**.
+
+**Two-condition structure:**
+
+- **Condition A (Without Tool):** Participants were shown the raw TypeScript file and asked to find all unhandled promise rejections.
+- **Condition B (With Tool):** Participants were shown the same file run through the Promise Analyzer and asked to find all unhandled promise rejections using the call graph.
+
+A **think-aloud protocol** was used throughout, where participants narrated their reasoning as they worked.
+
+### Warmup
+
+Before the main task, participants were given a simple code snippet and asked to identify a synchronous, unhandled, and unobserved promise without using the tool. One participant needed clarification on what "handled" meant and was initially unsure whether "unhandled" and "unobserved" were mutually exclusive, but completed the warmup without major incident.
+
+## Results
+
+### Condition A — Without Tool
+
+Participant A found **3/3 bugs in 4:39**. They identified the unhandled `await fetchCourse(courseId)` in `verifyEligibility` and the `.then()` without `.catch()` in `submitRegistration` relatively quickly, but nearly missed the fire-and-forget `submitRegistration` call in `main` until the final minute. They reported scanning specifically for `try/catch` blocks and `.catch()` calls, which made the fire-and-forget hard to notice since it resembled normal sequential code. They noted frustration with scrolling back and forth between function definitions and call sites, and said they likely would have missed bugs entirely in a larger file.
+
+### Condition B — With Tool
+
+Participant B found **3/3 bugs in 2:02**. The red nodes immediately drew attention to problematic functions. The fire-and-forget in `main` — which Participant A said was hard to catch — was visually obvious from the flagged edge to `submitRegistration`. Participant B expressed noticeably less frustration and higher confidence when using the tool.
+
+## Observations
+
+### Visualization Strengths
+
+- The tree-like graph structure was immediately intuitive and felt natural to CS students.
+- Color coding (green = safe, red = problem) was understood without explanation.
+- The rejected-node markers were useful for tracing error propagation paths.
+- The legend served as a helpful reference for promise classification definitions.
+- Filters were noted as potentially very useful for longer programs.
+
+### Visualization Issues
+
+- The two shades of red for "unhandled" and "rejected" were hard to distinguish, especially in dark mode where contrast was insufficient.
+- Call edges became tangled and hard to trace in denser graphs.
+- Edge labels were hard to parse when multiple calls originated from one function; it was unclear whether labels described the call site or the callee.
+- Directional arrows on edges were not noticed until late in the study; some edges went upward, which created ambiguity about graph direction.
+- Error messages were occasionally hard to read and trace back to their originating nodes.
+- No system theme detection — page refresh caused a white flash in dark mode.
+
+### Analysis Limitations Identified
+
+- Promises assigned to a variable and later handled via `.then().catch()` chains were not detected.
+- Functions inside inline callback functions were not captured in the graph.
+- The "synchronous" label was confusing — participants were unsure whether it referred to regular (non-async) functions or synchronous promise handling.
+- Participants suggested renaming labels: "missing `.catch()`" or "not awaited" would more directly indicate the fix than "unhandled" or "unobserved."
+- The graph communicated _that_ something was problematic but not always _why_ — participants still returned to source code to confirm causes. A hover tooltip showing the relevant code snippet was suggested.
+
+## Post-Task Feedback
+
+- Color coding was intuitive at a high level but needed better differentiation between red shades.
+- Participants would use the tool in a real project, but noted the call graph may become too dense for multi-file codebases.
+- For experienced developers, the tool was seen as more useful for checking AI-generated code or integrating into CI pipelines (e.g., GitHub Actions on PRs) than as a daily companion tool.
+
+## Limitations
+
+- Only **2 participants** (one per condition), limiting generalizability.
+- A within-subjects crossover design (same participants, reversed conditions on a different task) would have strengthened internal validity.
+- The warmup task may have primed participants with classification vocabulary, potentially inflating Condition A performance.
+
+## Summary
+
+|             | Without Tool | With Tool |
+| ----------- | ------------ | --------- |
+| Bugs found  | 3/3          | 3/3       |
+| Time        | 4:39         | 2:02      |
+| Frustration | High         | Low       |
+| Confidence  | Moderate     | High      |
+
+The Promise Analyzer reduced debugging time by ~56% and substantially improved user confidence. The visualization was immediately interpretable, though refinements to color contrast, edge layout, labeling, and hover context would further close the gap between identifying a problem and understanding its root cause.
+
+## Plans for Final Video (Possible Draft Version)
+
+**Deadline: Brian**
+
+- Explain the goal of the project and what the visualization is doing
+- Explain the nodes in the graph (e.g., edges are function calls, nodes have line numbers and conditions, etc.)
+- Talk about user studies and how we updated our project:
+  - Added legend
+  - Added directed arrows
+  - Clarified terminology, such as "unhandled", "unobserved", etc.
+- Show the function switching dropdown
+- Show "All Functions" mode
+
+## Planned Timeline for Remaining Days
+
+- **Fix viz issues** (dark mode contrast and filtering) — by next week _(Angelina)_
+- **Working on handling loops** — by next week _(Kyaw)_
+- **Handle recursive cases** — by next Monday _(Emily)_
+  - Support basic visuals for simple recursive calls using self-directed arrows
+  - Have unit tests where the code goes into an infinite loop but the analysis execution does not, and returns a working visualization
+- **Fix rejection nodes** to be local to each function call — by next Monday _(Emily)_
+- **Fix unit tests** — by next week
+- **Find and fix bugs** against certain edge cases — by next week _(All)_
+
+## Progress Against Timeline
+
+We have met the goals we originally defined in Check-in 2, including finishing our visualization implementation, analysis implementation, and bug fixes on some basic edge cases.
+
+However, halfway through development we had to change the original IR schema, so we need to rewrite the unit tests accordingly.

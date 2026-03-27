@@ -114,7 +114,11 @@ function getFunctionSignature(funcNode: Node): string {
 /** Filter out control flow markers (try, catch, finally, throw:) from path conditions */
 function filterControlFlowConditions(conditions: string[]): string[] {
   return conditions.filter(
-    pc => !pc.startsWith('try') && !pc.startsWith('catch') && !pc.startsWith('finally') && !pc.startsWith('throw:')
+    pc =>
+      !pc.startsWith('try') &&
+      !pc.startsWith('catch') &&
+      !pc.startsWith('finally') &&
+      !pc.startsWith('throw:'),
   );
 }
 function cloneSymbolicValue(value: SymbolicValue): SymbolicValue {
@@ -145,22 +149,30 @@ function cloneSymbolicValue(value: SymbolicValue): SymbolicValue {
   }
 
   // literal and variable clone directly
-  return { ...value };
+  return {...value};
 }
 
 function symbolicVariable(name: string): SymbolicValue {
-  return { kind: 'variable', value: name };
+  return {kind: 'variable', value: name};
 }
 
-function symbolicLiteral(value: string | number | boolean | null | undefined): SymbolicValue {
-  return { kind: 'literal', value };
+function symbolicLiteral(
+  value: string | number | boolean | null | undefined,
+): SymbolicValue {
+  return {kind: 'literal', value};
 }
 
-function symbolicExpression(operator: string, operands: SymbolicValue[]): SymbolicValue {
-  return { kind: 'expr', value: { operator, operands } };
+function symbolicExpression(
+  operator: string,
+  operands: SymbolicValue[],
+): SymbolicValue {
+  return {kind: 'expr', value: {operator, operands}};
 }
 
-function evaluateExpression(expr: Node, state: SymbolicExecutionState): SymbolicValue {
+function evaluateExpression(
+  expr: Node,
+  state: SymbolicExecutionState,
+): SymbolicValue {
   switch (expr.getKind()) {
     case SyntaxKind.StringLiteral:
       return symbolicLiteral(expr.getText().slice(1, -1));
@@ -176,7 +188,7 @@ function evaluateExpression(expr: Node, state: SymbolicExecutionState): Symbolic
       return symbolicLiteral(undefined);
     case SyntaxKind.ObjectLiteralExpression: {
       if (!Node.isObjectLiteralExpression(expr)) {
-        return { kind: 'object', value: {} };
+        return {kind: 'object', value: {}};
       }
       const props: Record<string, SymbolicValue> = {};
       for (const p of expr.getProperties()) {
@@ -191,25 +203,28 @@ function evaluateExpression(expr: Node, state: SymbolicExecutionState): Symbolic
           props[key] = state.state.get(key) ?? symbolicVariable(key);
         }
       }
-      return { kind: 'object', value: props };
+      return {kind: 'object', value: props};
     }
     case SyntaxKind.ArrayLiteralExpression: {
       if (!Node.isArrayLiteralExpression(expr)) {
-        return { kind: 'array', value: [] };
+        return {kind: 'array', value: []};
       }
-      const items = expr.getElements().map((el) => {
+      const items = expr.getElements().map(el => {
         if (Node.isExpression(el)) {
           return evaluateExpression(el, state);
         }
         return symbolicLiteral(undefined);
       });
-      return { kind: 'array', value: items };
+      return {kind: 'array', value: items};
     }
     case SyntaxKind.PropertyAccessExpression: {
       if (!Node.isPropertyAccessExpression(expr)) {
         return symbolicVariable(expr.getText());
       }
-      const objectValue = evaluateExpression((expr as any).getExpression(), state);
+      const objectValue = evaluateExpression(
+        (expr as any).getExpression(),
+        state,
+      );
       const propName = expr.getName();
       if (objectValue.kind === 'object' && propName in objectValue.value) {
         return cloneSymbolicValue(objectValue.value[propName]);
@@ -226,13 +241,21 @@ function evaluateExpression(expr: Node, state: SymbolicExecutionState): Symbolic
         return symbolicVariable(expr.getText());
       }
       const indexValue = evaluateExpression(indexExpr, state);
-      if (objectValue.kind === 'array' && indexValue.kind === 'literal' && typeof indexValue.value === 'number') {
+      if (
+        objectValue.kind === 'array' &&
+        indexValue.kind === 'literal' &&
+        typeof indexValue.value === 'number'
+      ) {
         const index = indexValue.value;
         return objectValue.value[index]
           ? cloneSymbolicValue(objectValue.value[index])
           : symbolicVariable(expr.getText());
       }
-      if (objectValue.kind === 'object' && indexValue.kind === 'literal' && typeof indexValue.value === 'string') {
+      if (
+        objectValue.kind === 'object' &&
+        indexValue.kind === 'literal' &&
+        typeof indexValue.value === 'string'
+      ) {
         const key = String(indexValue.value);
         return objectValue.value[key]
           ? cloneSymbolicValue(objectValue.value[key])
@@ -265,7 +288,9 @@ function evaluateExpression(expr: Node, state: SymbolicExecutionState): Symbolic
         return symbolicVariable(expr.getText());
       }
       const funcName = expr.getExpression().getText();
-      const args = expr.getArguments().map(arg => evaluateExpression(arg, state));
+      const args = expr
+        .getArguments()
+        .map(arg => evaluateExpression(arg, state));
       return symbolicExpression(funcName, args);
     }
     case SyntaxKind.BinaryExpression: {
@@ -303,7 +328,7 @@ function processStatements(
   if (!container) return;
 
   // Create copy of state for this statement to avoid mutating parent paths when branching
-  const clonedState = cloneState(state)
+  const clonedState = cloneState(state);
 
   // Update line number for current statement
   clonedState.line = container.getStartLineNumber();
@@ -320,7 +345,11 @@ function processStatements(
     const condText = container.getExpression().getText();
     clonedState.pathConditions.push(`(${condText})`);
     executor.states.push(clonedState);
-    processStatements(container.getThenStatement(), cloneState(clonedState), executor);
+    processStatements(
+      container.getThenStatement(),
+      cloneState(clonedState),
+      executor,
+    );
 
     const elseStmt = container.getElseStatement();
     if (elseStmt) {
@@ -346,7 +375,10 @@ function processStatements(
 
   if (Node.isExpressionStatement(container)) {
     const expr = container.getExpression();
-    if (Node.isBinaryExpression(expr) && expr.getOperatorToken().getText() === '=') {
+    if (
+      Node.isBinaryExpression(expr) &&
+      expr.getOperatorToken().getText() === '='
+    ) {
       const left = expr.getLeft();
       if (Node.isIdentifier(left)) {
         const name = left.getText();
@@ -386,7 +418,11 @@ function processStatements(
   if (Node.isTryStatement(container)) {
     // Process try block
     clonedState.pathConditions.push('try');
-    processStatements(container.getTryBlock(), cloneState(clonedState), executor);
+    processStatements(
+      container.getTryBlock(),
+      cloneState(clonedState),
+      executor,
+    );
 
     // Process catch clause if present
     const catchClause = container.getCatchClause();
@@ -398,7 +434,11 @@ function processStatements(
         const varName = variableDecl.getName();
         clonedState.state.set(varName, symbolicVariable('error'));
       }
-      processStatements(catchClause.getBlock(), cloneState(clonedState), executor);
+      processStatements(
+        catchClause.getBlock(),
+        cloneState(clonedState),
+        executor,
+      );
     }
 
     // Process finally block if present
@@ -412,7 +452,9 @@ function processStatements(
 
   if (Node.isThrowStatement(container)) {
     // Track throw statements in path conditions
-    clonedState.pathConditions.push(`throw:${container.getExpression()?.getText() ?? 'error'}`);
+    clonedState.pathConditions.push(
+      `throw:${container.getExpression()?.getText() ?? 'error'}`,
+    );
     executor.states.push(clonedState);
     return;
   }
@@ -421,12 +463,12 @@ function processStatements(
 /** Extract the condition from an if statement that contains a rejection statement */
 function extractIfConditionForRejection(rejectionNode: Node): string | null {
   let current: Node | undefined = rejectionNode;
-  
+
   // Walk up the tree to find the parent IfStatement
   while (current) {
     const parent = current.getParent();
     if (!parent) break;
-    
+
     // Check if parent is an IfStatement
     if (Node.isIfStatement(parent)) {
       const condition = parent.getExpression();
@@ -436,7 +478,7 @@ function extractIfConditionForRejection(rejectionNode: Node): string | null {
       // Found the if statement, stop searching
       return null;
     }
-    
+
     // Check if the parent is a Block and its parent is an IfStatement (for nested blocks)
     if (Node.isBlock(parent)) {
       const blockParent = parent.getParent();
@@ -448,10 +490,10 @@ function extractIfConditionForRejection(rejectionNode: Node): string | null {
         return null;
       }
     }
-    
+
     current = parent;
   }
-  
+
   return null;
 }
 
@@ -494,7 +536,9 @@ function detectRejectionInfo(func: Node): {
             }
           }
           if (bestState) {
-            rejectionPathConditions = filterControlFlowConditions(bestState.pathConditions);
+            rejectionPathConditions = filterControlFlowConditions(
+              bestState.pathConditions,
+            );
           }
         }
       }
@@ -502,16 +546,20 @@ function detectRejectionInfo(func: Node): {
   }
 
   // Check for reject() calls in Promise constructor
-  const newPromises = func.getDescendantsOfKind(SyntaxKind.NewExpression).filter(n => n.getExpression().getText() === 'Promise');
+  const newPromises = func
+    .getDescendantsOfKind(SyntaxKind.NewExpression)
+    .filter(n => n.getExpression().getText() === 'Promise');
   for (const newPromise of newPromises) {
     const args = newPromise.getArguments();
     if (args.length > 0) {
       const callback = args[0];
       // Look for reject() calls in the callback
-      const rejectCalls = callback.getDescendantsOfKind(SyntaxKind.CallExpression).filter(call => {
-        const expr = call.getExpression();
-        return expr.getText() === 'reject';
-      });
+      const rejectCalls = callback
+        .getDescendantsOfKind(SyntaxKind.CallExpression)
+        .filter(call => {
+          const expr = call.getExpression();
+          return expr.getText() === 'reject';
+        });
       if (rejectCalls.length > 0) {
         hasReject = true;
         const rejectCall = rejectCalls[0];
@@ -534,7 +582,9 @@ function detectRejectionInfo(func: Node): {
               }
             }
             if (bestState) {
-              rejectionPathConditions = filterControlFlowConditions(bestState.pathConditions);
+              rejectionPathConditions = filterControlFlowConditions(
+                bestState.pathConditions,
+              );
             }
           }
         }
@@ -622,7 +672,10 @@ export function analyzeSource(
 
   // ── Track rejection info for all functions upfront ─────────────────────
 
-  const rejectionInfoByFunc = new Map<string, ReturnType<typeof detectRejectionInfo>>();
+  const rejectionInfoByFunc = new Map<
+    string,
+    ReturnType<typeof detectRejectionInfo>
+  >();
 
   for (const [funcName, func] of funcMap) {
     const rejectionInfo = detectRejectionInfo(func);
@@ -634,14 +687,20 @@ export function analyzeSource(
   const rejectionNodesByTree = new Map<string, string>();
 
   // Helper to get rejection label from rejection type
-  function getRejectionLabel(rejectionType: 'throw' | 'reject' | 'both'): string {
+  function getRejectionLabel(
+    rejectionType: 'throw' | 'reject' | 'both',
+  ): string {
     if (rejectionType === 'throw') return 'throw Error';
     if (rejectionType === 'reject') return 'reject(err)';
     return 'throw / reject';
   }
 
   // Helper to create rejection node for a function in a specific tree
-  function createRejectionNodeForRoot(rootId: string, funcName: string, rejectionInfo: ReturnType<typeof detectRejectionInfo>) {
+  function createRejectionNodeForRoot(
+    rootId: string,
+    funcName: string,
+    rejectionInfo: ReturnType<typeof detectRejectionInfo>,
+  ) {
     const rejectionNodeId = `outcome_${rootId}_${funcName}`;
     const treeKey = `${rootId}_${funcName}`;
 
@@ -690,7 +749,9 @@ export function analyzeSource(
 
     // Find state at this call line
     const stateAtCall = executor.states.find(s => s.line === line);
-    const pathConds = filterControlFlowConditions(stateAtCall?.pathConditions ?? []);
+    const pathConds = filterControlFlowConditions(
+      stateAtCall?.pathConditions ?? [],
+    );
 
     nodes.push({
       id: rootId,
@@ -722,7 +783,9 @@ export function analyzeSource(
     const line = func.getStartLineNumber();
 
     const stateAtCall = executor.states.find(s => s.line === line);
-    const pathConds = filterControlFlowConditions(stateAtCall?.pathConditions ?? []);
+    const pathConds = filterControlFlowConditions(
+      stateAtCall?.pathConditions ?? [],
+    );
 
     nodes.push({
       id: rootId,
@@ -754,7 +817,7 @@ export function analyzeSource(
     const calls = getDirectCalls(func);
     // TODO jjpzhang: ideally symbolic execution should be done once but it doesn't seem to work rn, need to think more on this
     const executor = symbolicExecution(func);
-    
+
     for (const call of calls) {
       if (!Node.isCallExpression(call)) continue;
 
@@ -771,7 +834,10 @@ export function analyzeSource(
 
       // Find state at this call line
       const stateAtCall = executor.states.find(s => s.line === line);
-      const pathConds = filterControlFlowConditions([...parentPathConditions, ...stateAtCall?.pathConditions ?? []]);
+      const pathConds = filterControlFlowConditions([
+        ...parentPathConditions,
+        ...(stateAtCall?.pathConditions ?? []),
+      ]);
 
       // ── Determine promise status for this call site ──
       const callParent = call.getParent();
@@ -779,7 +845,7 @@ export function analyzeSource(
       const chain = getPromiseChainInfo(call);
       const isObserved = !!isAwaited || chain.isChained;
       const isPromise = returnsPromise(calleeFunc);
-      
+
       // TODO ezhang: introduce new field for conditionals??
       let promiseState: GraphNode['promiseState'];
       if (!isPromise) {
@@ -812,7 +878,7 @@ export function analyzeSource(
       const rejectionInfo = rejectionInfoByFunc.get(calleeName);
       if (rejectionInfo && rejectionInfo.hasRejection) {
         const treeKey = `${rootId}_${calleeName}`;
-        
+
         if (!rejectionNodesByTree.has(treeKey)) {
           const rejectionNodeId = `outcome_${rootId}_${calleeName}`;
 
@@ -860,14 +926,19 @@ export function analyzeFile(filePath: string): AnalysisResult {
 
 // CLI entry point
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  const inputPath =
-    process.argv[2]
-    ? path.resolve(import.meta.dirname, '..', 'src', 'fixtures', process.argv[2])
+  const inputPath = process.argv[2]
+    ? path.resolve(
+        import.meta.dirname,
+        '..',
+        'src',
+        'fixtures',
+        process.argv[2],
+      )
     : path.resolve(import.meta.dirname, '..', 'src', 'fixtures', 'example.ts');
   const result = analyzeFile(path.resolve(inputPath));
   console.log(JSON.stringify(result, null, 2));
 
   // TODO ezhang: remove this when done
-    const storagePath = path.resolve(import.meta.dirname, 'storage.json');
-  fs.writeFileSync(storagePath, JSON.stringify({ result }, null, 2), 'utf-8');
+  const storagePath = path.resolve(import.meta.dirname, 'storage.json');
+  fs.writeFileSync(storagePath, JSON.stringify({result}, null, 2), 'utf-8');
 }
