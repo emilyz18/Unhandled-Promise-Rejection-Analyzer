@@ -169,7 +169,8 @@ function mainUnresolvedThen() {
 
 ## Notes about first user study results
 
-- Showed the user two example snippets of the input code, and also showed them the corresponding graph
+- Background: User is from CPSC410 with experience in TypeScript and async programming
+- Showed the user two example snippets of the input code, and also showed them the corresponding graph, as shown in the images above. Then the user is asked to compare the inputs with the graphs.
 - In our current call graph, we only have a single node for a function, regardless of how many times the function is called. The user suggested that each function call should be a separate node, and the graph should be a directed graph with the caller pointing to the callee.
 - The user also suggested that the wording we are using in our graph is a bit unclear, for example they found it confusing to differentiate between “unhandled” and “unresolved”, especially for “unresolved” since the corresponding function isn’t actually unresolved. They also mentioned that we could have a legend in our graph to better represent what colour represents what, and to differentiate between function call edges and conditional edges
 - The user suggested an idea that we could include what exactly is problematic in the call graph, and suggested that users could be able to click/hover on a node, and then more information will be shown. We plan to consider this idea if we have additional time, but have not made any plans around it.
@@ -318,6 +319,13 @@ Participant B found **3/3 bugs in 2:02**. The red nodes immediately drew attenti
 | Confidence  | Moderate     | High      |
 
 The Promise Analyzer reduced debugging time by ~56% and substantially improved user confidence. The visualization was immediately interpretable, though refinements to color contrast, edge layout, labeling, and hover context would further close the gap between identifying a problem and understanding its root cause.
+
+RQ1: How easily can users debug problematic promises using our program?
+  - Overall, our user found our tool helpful. Without the promise analyzer, the user experienced significant difficulty debugging a program with promise issues, manually sifting back and forth through the code to understand what went wrong. On the other hand, using the analysis, our user expressed less frustration with the task because the program highlights likely issues along with their line numbers, allowing them to promptly pinpoint potential problematic promises. The user also raised some concerns regarding complete verification as the analysis is unable to handle certain edge cases, such as inline callback
+
+RQ2: How interpretable is the visualization for users looking to fix problematic promises in their code?
+  - The visualization was easily digestible by our user. They were able to quickly make sense of the tree-like structure, which is second nature to computer science students and other programmers alike, to understand what and where a potential error was. Using the tool, they were much faster and confident at classifying a promise state. However, they noted that there was still room for improvement. Issues such as “tangled” call edges impeded the user’s ability to make out which function a call came from.
+
 
 ## Plans for Final Video (Possible Draft Version)
 
