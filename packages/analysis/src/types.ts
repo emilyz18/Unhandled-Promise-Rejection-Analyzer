@@ -37,7 +37,7 @@ export type PathCondition = string;
 
 export interface SymbolicExecutionState {
   line: number;
-  state: Map<string, SymbolicValue>; // Map of variable names to symbolic values
+  variables: Map<string, SymbolicValue>; // variable name → symbolic value
   pathConditions: PathCondition[];
 }
 

@@ -1,4 +1,4 @@
-import {Node, SyntaxKind} from 'ts-morph';
+import {Node} from 'ts-morph';
 
 /** Walk up the .then()/.catch() chain from a call expression. */
 export function getPromiseChainInfo(call: Node): {
@@ -56,14 +56,32 @@ export function isInsideTryBlock(node: Node): boolean {
 
 /** Check if a function returns a Promise (async or explicit return type). */
 export function returnsPromise(func: Node): boolean {
-  if (Node.isFunctionDeclaration(func) && func.isAsync()) return true;
   if (Node.isFunctionDeclaration(func)) {
+    if (func.isAsync()) return true;
     const rt = func.getReturnTypeNode()?.getText();
     if (rt?.includes('Promise')) return true;
   }
-  return func
-    .getDescendantsOfKind(SyntaxKind.NewExpression)
-    .some(n => n.getExpression().getText() === 'Promise');
+  // Check for `new Promise(...)` in the function body, but skip nested functions
+  // so that `() => new Promise(...)` inside a callback doesn't count.
+  let found = false;
+  func.forEachDescendant((node, traversal) => {
+    if (
+      node !== func &&
+      (Node.isArrowFunction(node) ||
+        Node.isFunctionExpression(node) ||
+        Node.isFunctionDeclaration(node))
+    ) {
+      traversal.skip();
+      return;
+    }
+    if (
+      Node.isNewExpression(node) &&
+      node.getExpression().getText() === 'Promise'
+    ) {
+      found = true;
+    }
+  });
+  return found;
 }
 
 /**

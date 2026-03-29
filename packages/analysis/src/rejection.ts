@@ -134,13 +134,8 @@ export function detectRejectionInfo(func: Node): RejectionInfo {
     }
   }
 
-  let rejectionType: 'throw' | 'reject' | 'both' = 'throw';
-
-  if (hasThrow && hasReject) {
-    rejectionType = 'both';
-  } else if (hasReject) {
-    rejectionType = 'reject';
-  }
+  const rejectionType: RejectionInfo['rejectionType'] =
+    hasThrow && hasReject ? 'both' : hasReject ? 'reject' : 'throw';
 
   return {
     hasRejection: hasThrow || hasReject,

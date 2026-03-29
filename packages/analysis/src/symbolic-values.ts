@@ -51,12 +51,12 @@ export function cloneState(
   state: SymbolicExecutionState,
 ): SymbolicExecutionState {
   const copied = new Map<string, SymbolicValue>();
-  for (const [k, v] of state.state.entries()) {
+  for (const [k, v] of state.variables.entries()) {
     copied.set(k, cloneSymbolicValue(v));
   }
   return {
     line: state.line,
-    state: copied,
+    variables: copied,
     pathConditions: [...state.pathConditions],
   };
 }

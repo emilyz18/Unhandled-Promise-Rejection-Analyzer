@@ -12,7 +12,15 @@ import {
   cloneState,
 } from './symbolic-values.ts';
 
-export function evaluateExpression(
+/**
+ * Evaluate an AST expression to a symbolic value.
+ *
+ * Each compound case (ObjectLiteral, CallExpression, etc.) uses a Node.isX()
+ * type guard even though the switch already matched the SyntaxKind. This is
+ * required for TypeScript type narrowing — without it, ts-morph's specific
+ * methods (e.g. getExpression()) are not available on the base Node type.
+ */
+function evaluateExpression(
   expr: Node,
   state: SymbolicExecutionState,
 ): SymbolicValue {
@@ -43,7 +51,7 @@ export function evaluateExpression(
             : symbolicVariable(key);
         } else if (Node.isShorthandPropertyAssignment(p)) {
           const key = p.getName();
-          props[key] = state.state.get(key) ?? symbolicVariable(key);
+          props[key] = state.variables.get(key) ?? symbolicVariable(key);
         }
       }
       return {kind: 'object', value: props};
@@ -105,7 +113,7 @@ export function evaluateExpression(
     }
     case SyntaxKind.Identifier: {
       const name = expr.getText();
-      const found = state.state.get(name);
+      const found = state.variables.get(name);
       return found ? cloneSymbolicValue(found) : symbolicVariable(name);
     }
     case SyntaxKind.AwaitExpression: {
@@ -147,7 +155,8 @@ export function evaluateExpression(
   }
 }
 
-export function processStatements(
+/** Walk an AST node and update symbolic state + path conditions for each statement type. */
+function processStatements(
   container: Node | undefined,
   state: SymbolicExecutionState,
   executor: SymbolicExecutor,
@@ -167,19 +176,24 @@ export function processStatements(
 
   if (Node.isIfStatement(container)) {
     const condText = container.getExpression().getText();
-    clonedState.pathConditions.push(`(${condText})`);
-    executor.states.push(clonedState);
+
+    // Then branch: clone from clonedState (before any condition is pushed)
+    const thenState = cloneState(clonedState);
+    thenState.pathConditions.push(`(${condText})`);
+    executor.states.push(thenState);
     processStatements(
       container.getThenStatement(),
-      cloneState(clonedState),
+      cloneState(thenState),
       executor,
     );
 
+    // Else branch: separate clone so it only gets !(cond), not both
     const elseStmt = container.getElseStatement();
     if (elseStmt) {
-      clonedState.pathConditions.push(`!(${condText})`);
-      executor.states.push(clonedState);
-      processStatements(elseStmt, cloneState(clonedState), executor);
+      const elseState = cloneState(clonedState);
+      elseState.pathConditions.push(`!(${condText})`);
+      executor.states.push(elseState);
+      processStatements(elseStmt, cloneState(elseState), executor);
     }
     return;
   }
@@ -188,7 +202,7 @@ export function processStatements(
     for (const decl of container.getDeclarationList().getDeclarations()) {
       const name = decl.getName();
       const init = decl.getInitializer();
-      clonedState.state.set(
+      clonedState.variables.set(
         name,
         init ? evaluateExpression(init, clonedState) : symbolicVariable(name),
       );
@@ -207,20 +221,20 @@ export function processStatements(
       if (Node.isIdentifier(left)) {
         const name = left.getText();
         const rightValue = evaluateExpression(expr.getRight(), clonedState);
-        clonedState.state.set(name, rightValue);
+        clonedState.variables.set(name, rightValue);
         executor.states.push(clonedState);
       }
     } else if (Node.isAwaitExpression(expr)) {
       const awaited = evaluateExpression(expr, clonedState);
-      clonedState.state.set(`__await_${clonedState.line}`, awaited);
+      clonedState.variables.set(`__await_${clonedState.line}`, awaited);
       executor.states.push(clonedState);
     } else if (Node.isCallExpression(expr)) {
       const callValue = evaluateExpression(expr, clonedState);
-      clonedState.state.set(`__call_${clonedState.line}`, callValue);
+      clonedState.variables.set(`__call_${clonedState.line}`, callValue);
       executor.states.push(clonedState);
     } else if (Node.isArrowFunction(expr)) {
       const callValue = evaluateExpression(expr, clonedState);
-      clonedState.state.set(`__anonymous_${clonedState.line}`, callValue);
+      clonedState.variables.set(`__anonymous_${clonedState.line}`, callValue);
       executor.states.push(clonedState);
     }
     return;
@@ -229,7 +243,7 @@ export function processStatements(
   if (Node.isFunctionDeclaration(container)) {
     const funcName = container.getName();
     if (funcName) {
-      clonedState.state.set(funcName, symbolicVariable(funcName));
+      clonedState.variables.set(funcName, symbolicVariable(funcName));
       executor.states.push(clonedState);
     }
     return;
@@ -249,7 +263,7 @@ export function processStatements(
       const variableDecl = catchClause.getVariableDeclaration();
       if (variableDecl) {
         const varName = variableDecl.getName();
-        clonedState.state.set(varName, symbolicVariable('error'));
+        clonedState.variables.set(varName, symbolicVariable('error'));
       }
       processStatements(
         catchClause.getBlock(),
@@ -276,7 +290,7 @@ export function processStatements(
         for (const decl of initializer.getDeclarations()) {
           const name = decl.getName();
           const init = decl.getInitializer();
-          clonedState.state.set(
+          clonedState.variables.set(
             name,
             init
               ? evaluateExpression(init, clonedState)
@@ -325,7 +339,10 @@ export function processStatements(
     if (Node.isVariableDeclarationList(initializer)) {
       const decl = initializer.getDeclarations()[0];
       if (decl) {
-        clonedState.state.set(decl.getName(), symbolicVariable(decl.getName()));
+        clonedState.variables.set(
+          decl.getName(),
+          symbolicVariable(decl.getName()),
+        );
       }
     }
     const exprText = container.getExpression().getText();
@@ -344,7 +361,10 @@ export function processStatements(
     if (Node.isVariableDeclarationList(initializer)) {
       const decl = initializer.getDeclarations()[0];
       if (decl) {
-        clonedState.state.set(decl.getName(), symbolicVariable(decl.getName()));
+        clonedState.variables.set(
+          decl.getName(),
+          symbolicVariable(decl.getName()),
+        );
       }
     }
     const exprText = container.getExpression().getText();
@@ -377,13 +397,13 @@ export function symbolicExecution(func: Node): SymbolicExecutor {
 
   const state: SymbolicExecutionState = {
     line: func.getStartLineNumber(),
-    state: new Map(),
+    variables: new Map(),
     pathConditions: [],
   };
 
   for (const param of func.getParameters()) {
     const name = param.getName();
-    state.state.set(name, symbolicVariable(name));
+    state.variables.set(name, symbolicVariable(name));
   }
 
   executor.states.push(cloneState(state));
