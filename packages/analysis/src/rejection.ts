@@ -12,72 +12,7 @@ export interface RejectionInfo {
   rejectionPathConditions: string[];
 }
 
-/** Extract the condition from an if statement that contains a rejection statement. */
-function extractIfConditionForRejection(rejectionNode: Node): string | null {
-  let current: Node | undefined = rejectionNode;
-
-  while (current) {
-    const parent = current.getParent();
-    if (!parent) break;
-
-    if (Node.isIfStatement(parent)) {
-      const condition = parent.getExpression();
-      if (condition) {
-        return condition.getText();
-      }
-      return null;
-    }
-
-    if (Node.isBlock(parent)) {
-      const blockParent = parent.getParent();
-      if (blockParent && Node.isIfStatement(blockParent)) {
-        const condition = blockParent.getExpression();
-        if (condition) {
-          return condition.getText();
-        }
-        return null;
-      }
-    }
-
-    current = parent;
-  }
-
-  return null;
-}
-
-/**
- * Find the path conditions leading to a rejection at the given line,
- * using the if-statement extraction first, falling back to symbolic execution.
- */
-function findRejectionPathConditions(
-  rejectionNode: Node,
-  rejectionLine: number,
-  executor: ReturnType<typeof symbolicExecution>,
-): string[] {
-  const ifCondition = extractIfConditionForRejection(rejectionNode);
-  if (ifCondition) {
-    return [ifCondition];
-  }
-
-  let bestState = executor.states[0];
-  let bestLineDiff = Math.abs((bestState?.line ?? 0) - rejectionLine);
-
-  for (const state of executor.states) {
-    const lineDiff = Math.abs((state.line ?? 0) - rejectionLine);
-    if (lineDiff < bestLineDiff) {
-      bestState = state;
-      bestLineDiff = lineDiff;
-    }
-  }
-
-  if (bestState) {
-    return filterControlFlowConditions(bestState.pathConditions);
-  }
-
-  return [];
-}
-
-/** Detect rejection/throw points in a function and return info about them. */
+/** Detect rejection/throw points in a function. */
 export function detectRejectionInfo(func: Node): RejectionInfo {
   let hasThrow = false;
   let hasReject = false;
@@ -143,4 +78,66 @@ export function detectRejectionInfo(func: Node): RejectionInfo {
     firstRejectionLine,
     rejectionPathConditions,
   };
+}
+
+/** Find path conditions leading to a rejection, trying if-statement extraction first. */
+function findRejectionPathConditions(
+  rejectionNode: Node,
+  rejectionLine: number,
+  executor: ReturnType<typeof symbolicExecution>,
+): string[] {
+  const ifCondition = extractIfConditionForRejection(rejectionNode);
+  if (ifCondition) {
+    return [ifCondition];
+  }
+
+  let bestState = executor.states[0];
+  let bestLineDiff = Math.abs((bestState?.line ?? 0) - rejectionLine);
+
+  for (const state of executor.states) {
+    const lineDiff = Math.abs((state.line ?? 0) - rejectionLine);
+    if (lineDiff < bestLineDiff) {
+      bestState = state;
+      bestLineDiff = lineDiff;
+    }
+  }
+
+  if (bestState) {
+    return filterControlFlowConditions(bestState.pathConditions);
+  }
+
+  return [];
+}
+
+/** Extract the condition from an if statement that contains a rejection statement. */
+function extractIfConditionForRejection(rejectionNode: Node): string | null {
+  let current: Node | undefined = rejectionNode;
+
+  while (current) {
+    const parent = current.getParent();
+    if (!parent) break;
+
+    if (Node.isIfStatement(parent)) {
+      const condition = parent.getExpression();
+      if (condition) {
+        return condition.getText();
+      }
+      return null;
+    }
+
+    if (Node.isBlock(parent)) {
+      const blockParent = parent.getParent();
+      if (blockParent && Node.isIfStatement(blockParent)) {
+        const condition = blockParent.getExpression();
+        if (condition) {
+          return condition.getText();
+        }
+        return null;
+      }
+    }
+
+    current = parent;
+  }
+
+  return null;
 }

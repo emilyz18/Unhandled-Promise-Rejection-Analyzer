@@ -61,8 +61,7 @@ export function returnsPromise(func: Node): boolean {
     const rt = func.getReturnTypeNode()?.getText();
     if (rt?.includes('Promise')) return true;
   }
-  // Check for `new Promise(...)` in the function body, but skip nested functions
-  // so that `() => new Promise(...)` inside a callback doesn't count.
+  // Check for `new Promise(...)` in the body, skipping nested functions
   let found = false;
   func.forEachDescendant((node, traversal) => {
     if (
@@ -84,11 +83,7 @@ export function returnsPromise(func: Node): boolean {
   return found;
 }
 
-/**
- * Get call expressions directly in a function body.
- * Skips nested function/arrow scopes so calls inside .then() callbacks etc.
- * are not included as siblings.
- */
+/** Get call expressions directly in a function body, skipping nested scopes. */
 export function getDirectCalls(container: Node): Node[] {
   const calls: Node[] = [];
   container.forEachDescendant((node, traversal) => {

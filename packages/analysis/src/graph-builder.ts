@@ -38,50 +38,6 @@ export function createGraphBuildContext(
   };
 }
 
-function nextId(ctx: GraphBuildContext): string {
-  return `n${ctx.counter++}`;
-}
-
-function getRejectionLabel(rejectionType: 'throw' | 'reject' | 'both'): string {
-  if (rejectionType === 'throw') return 'throw Error';
-  if (rejectionType === 'reject') return 'reject(err)';
-  return 'throw / reject';
-}
-
-/** Create a rejection outcome node for a function within a specific call tree. */
-function createRejectionNode(
-  ctx: GraphBuildContext,
-  sourceNodeId: string,
-  rootId: string,
-  funcName: string,
-  rejectionInfo: RejectionInfo,
-): void {
-  const treeKey = `${rootId}_${funcName}`;
-
-  if (!ctx.rejectionNodesByTree.has(treeKey)) {
-    const rejectionNodeId = `outcome_${rootId}_${funcName}`;
-
-    ctx.nodes.push({
-      id: rejectionNodeId,
-      functionName: getRejectionLabel(rejectionInfo.rejectionType),
-      baseFunctionName: `${funcName}_rejection`,
-      filePath: ctx.fileName,
-      callLine: rejectionInfo.firstRejectionLine,
-      promiseState: 'rejected',
-      pathConditions: rejectionInfo.rejectionPathConditions,
-    });
-
-    ctx.rejectionNodesByTree.set(treeKey, rejectionNodeId);
-  }
-
-  const rejectionNodeId = ctx.rejectionNodesByTree.get(treeKey)!;
-  ctx.edges.push({
-    id: `e_${sourceNodeId}_${rejectionNodeId}`,
-    source: sourceNodeId,
-    target: rejectionNodeId,
-  });
-}
-
 /** Create a root node for a function (entry point or standalone). */
 export function createRootNode(
   ctx: GraphBuildContext,
@@ -200,4 +156,48 @@ export function expandFunction(
       expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds);
     }
   }
+}
+
+function nextId(ctx: GraphBuildContext): string {
+  return `n${ctx.counter++}`;
+}
+
+function getRejectionLabel(rejectionType: 'throw' | 'reject' | 'both'): string {
+  if (rejectionType === 'throw') return 'throw Error';
+  if (rejectionType === 'reject') return 'reject(err)';
+  return 'throw / reject';
+}
+
+/** Create a rejection outcome node for a function in a call tree. */
+function createRejectionNode(
+  ctx: GraphBuildContext,
+  sourceNodeId: string,
+  rootId: string,
+  funcName: string,
+  rejectionInfo: RejectionInfo,
+): void {
+  const treeKey = `${rootId}_${funcName}`;
+
+  if (!ctx.rejectionNodesByTree.has(treeKey)) {
+    const rejectionNodeId = `outcome_${rootId}_${funcName}`;
+
+    ctx.nodes.push({
+      id: rejectionNodeId,
+      functionName: getRejectionLabel(rejectionInfo.rejectionType),
+      baseFunctionName: `${funcName}_rejection`,
+      filePath: ctx.fileName,
+      callLine: rejectionInfo.firstRejectionLine,
+      promiseState: 'rejected',
+      pathConditions: rejectionInfo.rejectionPathConditions,
+    });
+
+    ctx.rejectionNodesByTree.set(treeKey, rejectionNodeId);
+  }
+
+  const rejectionNodeId = ctx.rejectionNodesByTree.get(treeKey)!;
+  ctx.edges.push({
+    id: `e_${sourceNodeId}_${rejectionNodeId}`,
+    source: sourceNodeId,
+    target: rejectionNodeId,
+  });
 }
