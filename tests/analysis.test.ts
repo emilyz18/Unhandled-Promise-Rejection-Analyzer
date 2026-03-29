@@ -41,7 +41,10 @@ describe('analyzeSource', () => {
     `;
     const result = analyzeSource(code);
     expect(result.nodes).toHaveLength(2);
-    expect(result.nodes.map(n => n.functionName).sort()).toEqual(['a()', 'b()']);
+    expect(result.nodes.map(n => n.functionName).sort()).toEqual([
+      'a()',
+      'b()',
+    ]);
   });
 
   it('builds edges for function calls', () => {
@@ -402,9 +405,9 @@ describe('analyzeSource', () => {
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
-    expect(
-      node?.pathConditions.some(pc => pc.startsWith('loop(while:')),
-    ).toBe(true);
+    expect(node?.pathConditions.some(pc => pc.startsWith('loop(while:'))).toBe(
+      true,
+    );
   });
 
   it('tracks path condition for a do-while loop', () => {
@@ -440,9 +443,9 @@ describe('analyzeSource', () => {
     const result = analyzeSource(code);
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
-    expect(
-      node?.pathConditions.some(pc => pc.startsWith('loop(for-of:')),
-    ).toBe(true);
+    expect(node?.pathConditions.some(pc => pc.startsWith('loop(for-of:'))).toBe(
+      true,
+    );
   });
 
   it('tracks path condition for a for-in loop', () => {
@@ -459,9 +462,9 @@ describe('analyzeSource', () => {
     const result = analyzeSource(code);
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
-    expect(
-      node?.pathConditions.some(pc => pc.startsWith('loop(for-in:')),
-    ).toBe(true);
+    expect(node?.pathConditions.some(pc => pc.startsWith('loop(for-in:'))).toBe(
+      true,
+    );
   });
 
   it('tracks path condition for a for-await-of loop', () => {
@@ -497,9 +500,9 @@ describe('analyzeSource', () => {
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
-    expect(
-      node?.pathConditions.some(pc => pc === 'loop(while: true)'),
-    ).toBe(true);
+    expect(node?.pathConditions.some(pc => pc === 'loop(while: true)')).toBe(
+      true,
+    );
   });
 
   it('accumulates path conditions for nested loops', () => {
@@ -517,9 +520,7 @@ describe('analyzeSource', () => {
     const result = analyzeSource(code);
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
-    const loopConds = node?.pathConditions.filter(pc =>
-      pc.startsWith('loop('),
-    );
+    const loopConds = node?.pathConditions.filter(pc => pc.startsWith('loop('));
     expect(loopConds?.length).toBe(2);
   });
 
@@ -539,9 +540,9 @@ describe('analyzeSource', () => {
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('handled');
-    expect(
-      node?.pathConditions.some(pc => pc.startsWith('loop(for-of:')),
-    ).toBe(true);
+    expect(node?.pathConditions.some(pc => pc.startsWith('loop(for-of:'))).toBe(
+      true,
+    );
   });
 
   it('marks bare call in loop as unobserved', () => {
