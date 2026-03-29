@@ -31,7 +31,7 @@ describe('analyzeSource', () => {
     const result = analyzeSource(code);
     expect(result.nodes).toHaveLength(1);
     expect(result.nodes[0].functionName).toBe('main()');
-    expect(result.nodes[0].promiseState).toBe('neutral');
+    expect(result.nodes[0].promiseState).toBe('synchronous');
   });
 
   it('falls back to all functions as roots when no entry point', () => {
@@ -76,7 +76,7 @@ describe('analyzeSource', () => {
     `;
     const result = analyzeSource(code);
     const node = findNode(result, 'sync');
-    expect(node?.promiseState).toBe('neutral');
+    expect(node?.promiseState).toBe('synchronous');
   });
 
   it('marks awaited call inside try/catch as handled', () => {
@@ -197,8 +197,10 @@ describe('analyzeSource', () => {
       a();
     `;
     const result = analyzeSource(code);
-    // a (root) -> b -> a (stopped by visited set)
-    expect(result.nodes.length).toBeLessThanOrEqual(3);
+    // Entry tree: a (root) -> b -> a (stopped)
+    // Standalone roots: b -> a -> b (stopped)
+    // Total: 6 nodes, but no infinite expansion
+    expect(result.nodes.length).toBeLessThanOrEqual(6);
   });
 
   // ── Nested try/catch ───────────────────────────────────────────────────
@@ -232,12 +234,14 @@ describe('analyzeSource', () => {
       main();
     `;
     const result = analyzeSource(code);
+    // Entry tree: main -> fetchData (handled), fetchData (unhandled)
+    // Standalone root: fetchData (synchronous)
     const fetchNodes = result.nodes.filter(n =>
       n.functionName.startsWith('fetchData'),
     );
-    expect(fetchNodes).toHaveLength(2);
+    expect(fetchNodes).toHaveLength(3);
     const states = fetchNodes.map(n => n.promiseState).sort();
-    expect(states).toEqual(['handled', 'unhandled']);
+    expect(states).toEqual(['handled', 'synchronous', 'unhandled']);
   });
 
   // ── Deep call chain ─────────────────────────────────────────────────────
@@ -250,9 +254,10 @@ describe('analyzeSource', () => {
       a();
     `;
     const result = analyzeSource(code);
-    // a (root) -> b -> c
-    expect(result.nodes).toHaveLength(3);
-    expect(result.edges).toHaveLength(2);
+    // Entry tree: a (root) -> b -> c
+    // Standalone roots: b -> c, c (standalone leaf)
+    expect(result.nodes).toHaveLength(6);
+    expect(result.edges).toHaveLength(3);
   });
 
   // ── Skips nested scopes ─────────────────────────────────────────────────
@@ -267,7 +272,9 @@ describe('analyzeSource', () => {
     `;
     const result = analyzeSource(code);
     // main (root) — inner() is inside an arrow fn, should be skipped
-    expect(result.nodes).toHaveLength(1);
+    // Standalone root: inner (no children)
+    expect(result.nodes).toHaveLength(2);
+    // No edges from main; inner standalone has no calls either
     expect(result.edges).toHaveLength(0);
   });
 
@@ -317,7 +324,7 @@ describe('analyzeSource', () => {
     // Verify key promise states
     const mainNode = findNode(result, 'main');
     expect(mainNode).toBeDefined();
-    expect(mainNode?.promiseState).toBe('neutral');
+    expect(mainNode?.promiseState).toBe('synchronous');
 
     // loadUserProfile(42) inside try/catch -> handled
     const loadHandled = result.nodes.find(
@@ -335,9 +342,9 @@ describe('analyzeSource', () => {
     );
     expect(loadUnobserved?.promiseState).toBe('unobserved');
 
-    // notifyUser is not async -> neutral
+    // notifyUser is not async -> synchronous
     const notify = findNode(result, 'notifyUser');
-    expect(notify?.promiseState).toBe('neutral');
+    expect(notify?.promiseState).toBe('synchronous');
 
     // Should have reasonable number of nodes/edges
     expect(result.nodes.length).toBeGreaterThan(5);
