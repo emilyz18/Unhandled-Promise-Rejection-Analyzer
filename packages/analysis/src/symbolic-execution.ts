@@ -266,6 +266,102 @@ export function processStatements(
     return;
   }
 
+  // ── Loop handlers (single-pass approximation) ──────────────────────────
+
+  if (Node.isForStatement(container)) {
+    // Process initializer for variable bindings
+    const initializer = container.getInitializer();
+    if (initializer) {
+      if (Node.isVariableDeclarationList(initializer)) {
+        for (const decl of initializer.getDeclarations()) {
+          const name = decl.getName();
+          const init = decl.getInitializer();
+          clonedState.state.set(
+            name,
+            init
+              ? evaluateExpression(init, clonedState)
+              : symbolicVariable(name),
+          );
+        }
+      }
+    }
+    const condText = container.getCondition()?.getText() ?? '...';
+    clonedState.pathConditions.push(`loop(for: ${condText})`);
+    executor.states.push(clonedState);
+    processStatements(
+      container.getStatement(),
+      cloneState(clonedState),
+      executor,
+    );
+    return;
+  }
+
+  if (Node.isWhileStatement(container)) {
+    const condText = container.getExpression().getText();
+    clonedState.pathConditions.push(`loop(while: ${condText})`);
+    executor.states.push(clonedState);
+    processStatements(
+      container.getStatement(),
+      cloneState(clonedState),
+      executor,
+    );
+    return;
+  }
+
+  if (Node.isDoStatement(container)) {
+    const condText = container.getExpression().getText();
+    clonedState.pathConditions.push(`loop(do-while: ${condText})`);
+    executor.states.push(clonedState);
+    processStatements(
+      container.getStatement(),
+      cloneState(clonedState),
+      executor,
+    );
+    return;
+  }
+
+  if (Node.isForInStatement(container)) {
+    const initializer = container.getInitializer();
+    if (Node.isVariableDeclarationList(initializer)) {
+      const decl = initializer.getDeclarations()[0];
+      if (decl) {
+        clonedState.state.set(decl.getName(), symbolicVariable(decl.getName()));
+      }
+    }
+    const exprText = container.getExpression().getText();
+    clonedState.pathConditions.push(`loop(for-in: ${exprText})`);
+    executor.states.push(clonedState);
+    processStatements(
+      container.getStatement(),
+      cloneState(clonedState),
+      executor,
+    );
+    return;
+  }
+
+  if (Node.isForOfStatement(container)) {
+    const initializer = container.getInitializer();
+    if (Node.isVariableDeclarationList(initializer)) {
+      const decl = initializer.getDeclarations()[0];
+      if (decl) {
+        clonedState.state.set(decl.getName(), symbolicVariable(decl.getName()));
+      }
+    }
+    const exprText = container.getExpression().getText();
+    if (container.isAwaited()) {
+      clonedState.pathConditions.push(`loop(for-await-of: ${exprText})`);
+    } else {
+      clonedState.pathConditions.push(`loop(for-of: ${exprText})`);
+    }
+    executor.states.push(clonedState);
+    processStatements(
+      container.getStatement(),
+      cloneState(clonedState),
+      executor,
+    );
+    return;
+  }
+
   if (Node.isThrowStatement(container)) {
     clonedState.pathConditions.push(
       `throw:${container.getExpression()?.getText() ?? 'error'}`,

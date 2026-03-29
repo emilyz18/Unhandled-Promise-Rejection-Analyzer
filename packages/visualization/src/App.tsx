@@ -22,14 +22,11 @@ import './App.css';
 // ── Default example code ─────────────────────────────────────────────────────
 
 const EXAMPLE_CODE = `\
+// ── Functions that can reject ────────────────────────────────────
+
 async function fetchUser(id: number): Promise<{ id: number; name: string }> {
   if (id <= 0) throw new Error("Invalid user ID");
   return { id, name: "user_" + id };
-}
-
-async function fetchPermissions(userId: number): Promise<string[]> {
-  if (userId > 1000) throw new Error("User not in permissions DB");
-  return userId === 1 ? ["read", "write"] : ["read"];
 }
 
 function saveAuditLog(action: string): Promise<void> {
@@ -39,57 +36,106 @@ function saveAuditLog(action: string): Promise<void> {
   });
 }
 
-async function loadUserProfile(id: number): Promise<void> {
+async function fetchPermissions(userId: number): Promise<string[]> {
+  return userId === 1 ? ["read", "write"] : ["read"];
+}
+
+// ── Handled: await inside try/catch ─────────────────────────────
+
+async function loadUserSafe(id: number): Promise<void> {
+  try {
+    const user = await fetchUser(id);
+    console.log(user);
+  } catch (e) {
+    console.error("Failed to load user:", e);
+  }
+}
+
+// ── Unhandled: await without try/catch ──────────────────────────
+
+async function loadUserUnsafe(id: number): Promise<void> {
   const user = await fetchUser(id);
   const perms = await fetchPermissions(user.id);
   console.log(user, perms);
 }
 
-async function authorizeAction(
-  requesterId: number,
-  targetId: number,
-  action: string
-): Promise<boolean> {
-  const target = await fetchUser(targetId);
+// ── Unobserved: promise created but never awaited ───────────────
 
-  if (requesterId === targetId) {
-    saveAuditLog("self-action");
-  }
-
-  const perms = await fetchPermissions(target.id);
-  return perms.includes(action);
-}
-
-function notifyUser(userId: number, message: string): void {
-  fetchUser(userId)
-    .then((u) => console.log(\`Notifying \${u.name}: \${message}\`))
-    .catch((e) => console.error("Notify failed:", e));
-
-
-  let x = 1;
-  if (x > 0) {  
-    fetchUser(userId).then(u => saveAuditLog(\`notified:\${u.id}\`));
-  }
-
-
+function fireAndForget(userId: number): void {
+  fetchUser(userId);
   fetchPermissions(userId);
 }
 
+// ── Promise chains: .then/.catch ────────────────────────────────
+
+function notifyUser(userId: number, msg: string): void {
+  // handled: .then + .catch
+  fetchUser(userId)
+    .then((u) => console.log(\`Notifying \${u.name}: \${msg}\`))
+    .catch((e) => console.error("Notify failed:", e));
+
+  // unhandled: .then without .catch
+  fetchUser(userId).then((u) => console.log(u.name));
+}
+
+// ── If/else path conditions ─────────────────────────────────────
+
+async function conditionalFetch(isAdmin: boolean): Promise<void> {
+  if (isAdmin) {
+    await fetchPermissions(1);
+  } else {
+    saveAuditLog("unauthorized access attempt");
+  }
+}
+
+// ── Loops: for, for-of, while ───────────────────────────────────
+
+async function processAllUsers(ids: number[]): Promise<void> {
+  for (const id of ids) {
+    await fetchUser(id);
+  }
+}
+
+async function retryFetch(maxRetries: number): Promise<void> {
+  let i = 0;
+  while (i < maxRetries) {
+    try {
+      await fetchUser(1);
+      break;
+    } catch (e) {
+      i++;
+    }
+  }
+}
+
+async function batchAudit(actions: string[]): Promise<void> {
+  for (let i = 0; i < actions.length; i++) {
+    saveAuditLog(actions[i]);
+  }
+}
+
+// ── Entry point ─────────────────────────────────────────────────
+
 async function main() {
-  try {
-    await loadUserProfile(42);
-  } catch (e) {
-    console.error(e);
-  }
+  // handled
+  await loadUserSafe(42);
 
-  const ok = await authorizeAction(1, -5, "write");
-  console.log(ok);
+  // unhandled
+  await loadUserUnsafe(-5);
 
-  let y = 2;
-  if (y > 1) {
-    notifyUser(1, 'Your session is expiring');
-  }
-   notifyUser(1, "Your session is expiring");
+  // unobserved
+  fireAndForget(99);
+
+  // promise chains
+  notifyUser(1, "Hello");
+
+  // conditional
+  await conditionalFetch(true);
+
+  // loops
+  await processAllUsers([1, 2, 3]);
+  await retryFetch(3);
+  await batchAudit(["login", "logout"]);
 }
 
 main();

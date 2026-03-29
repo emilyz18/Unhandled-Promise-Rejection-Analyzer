@@ -61,6 +61,7 @@ function findRejectionPathConditions(
 
   let bestState = executor.states[0];
   let bestLineDiff = Math.abs((bestState?.line ?? 0) - rejectionLine);
+
   for (const state of executor.states) {
     const lineDiff = Math.abs((state.line ?? 0) - rejectionLine);
     if (lineDiff < bestLineDiff) {
@@ -68,9 +69,11 @@ function findRejectionPathConditions(
       bestLineDiff = lineDiff;
     }
   }
+
   if (bestState) {
     return filterControlFlowConditions(bestState.pathConditions);
   }
+
   return [];
 }
 
@@ -89,6 +92,7 @@ export function detectRejectionInfo(func: Node): RejectionInfo {
     if (!isInNestedFunction(throwStmt, func)) {
       hasThrow = true;
       const throwLine = throwStmt.getStartLineNumber();
+
       if (!firstRejectionLine) {
         firstRejectionLine = throwLine;
         rejectionPathConditions = findRejectionPathConditions(
@@ -104,16 +108,20 @@ export function detectRejectionInfo(func: Node): RejectionInfo {
   const newPromises = func
     .getDescendantsOfKind(SyntaxKind.NewExpression)
     .filter(n => n.getExpression().getText() === 'Promise');
+
   for (const newPromise of newPromises) {
     const args = newPromise.getArguments();
+
     if (args.length > 0) {
       const callback = args[0];
       const rejectCalls = callback
         .getDescendantsOfKind(SyntaxKind.CallExpression)
         .filter(call => call.getExpression().getText() === 'reject');
+
       if (rejectCalls.length > 0) {
         hasReject = true;
         const rejectLine = rejectCalls[0].getStartLineNumber();
+
         if (!firstRejectionLine) {
           firstRejectionLine = rejectLine;
           rejectionPathConditions = findRejectionPathConditions(
@@ -127,6 +135,7 @@ export function detectRejectionInfo(func: Node): RejectionInfo {
   }
 
   let rejectionType: 'throw' | 'reject' | 'both' = 'throw';
+
   if (hasThrow && hasReject) {
     rejectionType = 'both';
   } else if (hasReject) {
