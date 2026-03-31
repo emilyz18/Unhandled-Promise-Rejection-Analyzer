@@ -12,7 +12,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import CodeMirror from '@uiw/react-codemirror';
 import {javascript} from '@codemirror/lang-javascript';
-import type {AnalysisResult} from '../../types.ts';
+import type {AnalysisResult, GraphEdge, GraphNode} from '../../types.ts';
 import {Legend} from './components/legend/Legend.tsx';
 import {FunctionSelector} from './components/function-selector/FunctionSelector.tsx';
 import {layoutGraph} from './layoutGraph.ts';
@@ -587,8 +587,8 @@ function AppInner() {
     );
 
     return {
-      nodes: filteredNodes,
-      edges: filteredEdges,
+      nodes: filteredNodes as GraphNode[],
+      edges: filteredEdges as GraphEdge[],
     };
   }, [result, selectedFunctionName]);
 
