@@ -144,11 +144,26 @@ export function expandFunction(
       pathConditions: pathConds,
     });
 
+    // Check if this is a recursive call before creating the edge
+    const isRecursiveCall = visited.has(calleeName);
+
+    // Normal parent -> child edge (solid)
     ctx.edges.push({
       id: `e_${parentId}_${nodeId}`,
       source: parentId,
       target: nodeId,
+      isRecursive: false,
     });
+
+    // If recursive, add a back-edge from child to parent (blue dotted)
+    if (isRecursiveCall) {
+      ctx.edges.push({
+        id: `e_${nodeId}_${parentId}_recursive`,
+        source: nodeId,
+        target: parentId,
+        isRecursive: true,
+      });
+    }
 
     // Attach rejection nodes if this function can reject
     const rejectionPaths = ctx.rejectionInfoByFunc.get(calleeName);
@@ -166,7 +181,7 @@ export function expandFunction(
     }
 
     // Recurse into callee if not already on this path (cycle prevention)
-    if (!visited.has(calleeName)) {
+    if (!isRecursiveCall) {
       const pathVisited = new Set(visited);
       pathVisited.add(calleeName);
       expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds);

@@ -20,7 +20,10 @@ export function layoutGraph(result: AnalysisResult): AnalysisResult {
   }
 
   for (const edge of result.edges) {
-    g.setEdge(edge.source, edge.target);
+    // Exclude recursive back-edges from layout to maintain tree structure
+    if (!edge.isRecursive) {
+      g.setEdge(edge.source, edge.target);
+    }
   }
 
   dagre.layout(g);

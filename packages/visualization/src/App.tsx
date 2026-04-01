@@ -232,8 +232,11 @@ function toFlowNodes(
     outgoing.set(n.id, []);
   }
   for (const e of result.edges) {
-    incoming.get(e.target)!.push(e);
-    outgoing.get(e.source)!.push(e);
+    // Exclude recursive edges from layout calculation to maintain tree structure
+    if (!e.isRecursive) {
+      incoming.get(e.target)!.push(e);
+      outgoing.get(e.source)!.push(e);
+    }
   }
 
   // Root = node with no incoming edges (graph entrypoint).
@@ -524,16 +527,23 @@ function toFlowNodes(
 
 function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
   return result.edges.map(e => {
+    const isRecursive = e.isRecursive || false;
+    const edgeColor = isRecursive ? '#0066cc' : t.edgeColor;
+    const hasParallelRecursiveEdge = !isRecursive && result.edges.some(other => other.isRecursive && other.source === e.target && other.target === e.source);
 
     return {
       id: e.id,
       source: e.source,
       target: e.target,
-      markerEnd: {type: 'arrowclosed' as const, color: t.edgeColor, width: 22, height: 4220},
+      markerEnd: {type: 'arrowclosed' as const, color: edgeColor, width: 22, height: 20},
       style: {
-        stroke: t.edgeColor,
+        stroke: edgeColor,
         strokeWidth: 1.5,
+        strokeDasharray: isRecursive ? '5,5' : 'none',
       },
+      // Add curves to separate overlapping edges
+      ...(hasParallelRecursiveEdge && { data: { curveStyle: 'straight', sourceX: 0, sourceY: -30 } }),
+      ...(isRecursive && { data: { curveStyle: 'straight', sourceX: 0, sourceY: 30 } }),
     };
   });
 }
