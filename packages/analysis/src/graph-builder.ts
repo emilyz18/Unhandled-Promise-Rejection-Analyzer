@@ -18,7 +18,6 @@ export interface GraphBuildContext {
   counter: number;
   funcMap: Map<string, Node>;
   rejectionInfoByFunc: Map<string, RejectionInfo>;
-  rejectionNodesByTree: Map<string, string>;
   fileName: string;
 }
 
@@ -33,7 +32,6 @@ export function createGraphBuildContext(
     counter: 0,
     funcMap,
     rejectionInfoByFunc,
-    rejectionNodesByTree: new Map(),
     fileName,
   };
 }
@@ -168,7 +166,7 @@ function getRejectionLabel(rejectionType: 'throw' | 'reject' | 'both'): string {
   return 'throw / reject';
 }
 
-/** Create a rejection outcome node for a function in a call tree. */
+/** Create a rejection outcome node for a function call. Each call gets its own rejection node. */
 function createRejectionNode(
   ctx: GraphBuildContext,
   sourceNodeId: string,
@@ -176,25 +174,19 @@ function createRejectionNode(
   funcName: string,
   rejectionInfo: RejectionInfo,
 ): void {
-  const treeKey = `${rootId}_${funcName}`;
+  // Each call node gets its own unique rejection node (not shared)
+  const rejectionNodeId = `outcome_${sourceNodeId}`;
 
-  if (!ctx.rejectionNodesByTree.has(treeKey)) {
-    const rejectionNodeId = `outcome_${rootId}_${funcName}`;
+  ctx.nodes.push({
+    id: rejectionNodeId,
+    functionName: getRejectionLabel(rejectionInfo.rejectionType),
+    baseFunctionName: `${funcName}_rejection`,
+    filePath: ctx.fileName,
+    callLine: rejectionInfo.firstRejectionLine,
+    promiseState: 'rejected',
+    pathConditions: rejectionInfo.rejectionPathConditions,
+  });
 
-    ctx.nodes.push({
-      id: rejectionNodeId,
-      functionName: getRejectionLabel(rejectionInfo.rejectionType),
-      baseFunctionName: `${funcName}_rejection`,
-      filePath: ctx.fileName,
-      callLine: rejectionInfo.firstRejectionLine,
-      promiseState: 'rejected',
-      pathConditions: rejectionInfo.rejectionPathConditions,
-    });
-
-    ctx.rejectionNodesByTree.set(treeKey, rejectionNodeId);
-  }
-
-  const rejectionNodeId = ctx.rejectionNodesByTree.get(treeKey)!;
   ctx.edges.push({
     id: `e_${sourceNodeId}_${rejectionNodeId}`,
     source: sourceNodeId,
