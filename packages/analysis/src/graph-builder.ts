@@ -69,7 +69,7 @@ export function createRootNode(
 
   const rejectionInfo = ctx.rejectionInfoByFunc.get(funcName);
   if (rejectionInfo?.hasRejection) {
-    createRejectionNode(ctx, rootId, rootId, funcName, rejectionInfo);
+    createRejectionNode(ctx, rootId, rootId, funcName, rejectionInfo, []);
   }
 
   return rootId;
@@ -144,7 +144,7 @@ export function expandFunction(
     // Attach rejection node if this function can reject
     const rejectionInfo = ctx.rejectionInfoByFunc.get(calleeName);
     if (rejectionInfo?.hasRejection) {
-      createRejectionNode(ctx, nodeId, rootId, calleeName, rejectionInfo);
+      createRejectionNode(ctx, nodeId, rootId, calleeName, rejectionInfo, pathConds);
     }
 
     // Recurse into callee if not already on this path (cycle prevention)
@@ -173,9 +173,16 @@ function createRejectionNode(
   rootId: string,
   funcName: string,
   rejectionInfo: RejectionInfo,
+  parentPathConditions: string[],
 ): void {
   // Each call node gets its own unique rejection node (not shared)
   const rejectionNodeId = `outcome_${sourceNodeId}`;
+
+  // Combine parent path conditions with rejection-specific conditions
+  const pathConds = filterControlFlowConditions([
+    ...parentPathConditions,
+    ...rejectionInfo.rejectionPathConditions,
+  ]);
 
   ctx.nodes.push({
     id: rejectionNodeId,
@@ -184,7 +191,7 @@ function createRejectionNode(
     filePath: ctx.fileName,
     callLine: rejectionInfo.firstRejectionLine,
     promiseState: 'rejected',
-    pathConditions: rejectionInfo.rejectionPathConditions,
+    pathConditions: pathConds,
   });
 
   ctx.edges.push({
