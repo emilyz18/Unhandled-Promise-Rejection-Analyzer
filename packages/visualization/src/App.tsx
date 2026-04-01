@@ -593,13 +593,15 @@ function AppInner() {
     let definitionNodeId: string | null = null;
     let minIncoming = Number.POSITIVE_INFINITY;
 
-    // First, build incoming edge counts
+    // First, build incoming edge counts (excluding recursive edges)
     const incomingCount = new Map<string, number>();
     for (const n of result.nodes) {
       incomingCount.set(n.id, 0);
     }
     for (const e of result.edges) {
-      incomingCount.set(e.target, (incomingCount.get(e.target) ?? 0) + 1);
+      if (!e.isRecursive) {
+        incomingCount.set(e.target, (incomingCount.get(e.target) ?? 0) + 1);
+      }
     }
 
     // Find the matching node with fewest incoming edges (closest to root)
