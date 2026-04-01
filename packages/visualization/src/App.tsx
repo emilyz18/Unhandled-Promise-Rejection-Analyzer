@@ -500,12 +500,19 @@ function toFlowNodes(
   }
 
   // Offset nodes with incoming recursive edges to avoid vertical alignment with parents
-  const recursiveOffset = 250; // Offset recursive nodes to the right
+  // Calculates the offset from the parent node and applies a minimum horizontal separation to prevent recursive and regular edges from overlapping
+  const minRecursiveOffset = 80; // Minimum horizontal distance between recursive parent and child
   for (const edge of result.edges) {
     if (edge.isRecursive) {
       const childPos = positionById.get(edge.target);
-      if (childPos) {
-        childPos.x += recursiveOffset;
+      const parentPos = positionById.get(edge.source);
+      if (childPos && parentPos) {
+        // Calculate the current x-distance between child and parent
+        const currentDistance = Math.abs(childPos.x - parentPos.x);
+        // If distance is too small, offset the child to the right to maintain minimum separation
+        if (currentDistance < minRecursiveOffset) {
+          childPos.x = parentPos.x + minRecursiveOffset;
+        }
       }
     }
   }
