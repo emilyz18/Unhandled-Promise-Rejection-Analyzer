@@ -499,6 +499,17 @@ function toFlowNodes(
     currentRootX += treeWidth + xUnit; // adjust gap between trees
   }
 
+  // Offset nodes with incoming recursive edges to avoid vertical alignment with parents
+  const recursiveOffset = 250; // Offset recursive nodes to the right
+  for (const edge of result.edges) {
+    if (edge.isRecursive) {
+      const childPos = positionById.get(edge.target);
+      if (childPos) {
+        childPos.x += recursiveOffset;
+      }
+    }
+  }
+
   const flowNodes = result.nodes.map(n => {
     const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
     const meta = nodeMeta.get(n.id)!;
@@ -529,7 +540,6 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
   return result.edges.map(e => {
     const isRecursive = e.isRecursive || false;
     const edgeColor = isRecursive ? t.edgeRecursiveColor : t.edgeColor;
-    const hasParallelRecursiveEdge = !isRecursive && result.edges.some(other => other.isRecursive && other.source === e.target && other.target === e.source);
 
     return {
       id: e.id,
@@ -541,9 +551,6 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
         strokeWidth: 1.5,
         strokeDasharray: isRecursive ? '5,5' : 'none',
       },
-      // Add curves to separate overlapping edges
-      ...(hasParallelRecursiveEdge && { data: { curveStyle: 'straight', sourceX: 0, sourceY: -30 } }),
-      ...(isRecursive && { data: { curveStyle: 'straight', sourceX: 0, sourceY: 30 } }),
     };
   });
 }
