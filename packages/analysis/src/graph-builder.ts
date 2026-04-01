@@ -160,7 +160,7 @@ export function expandFunction(
       ctx.edges.push({
         id: `e_${nodeId}_${parentId}_recursive`,
         source: nodeId,
-        target: parentId,
+        target: parentId, // todo ezhang: point to the recursive callee. perhaps need a helper to find tbe fist occurance of the function call
         isRecursive: true,
       });
     }

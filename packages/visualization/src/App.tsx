@@ -584,6 +584,7 @@ function AppInner() {
   );
 
   // Filter nodes and edges based on selected function
+  // Filter the existing analysis to show only nodes and edges related to that function, by first finding the root (least number of non-recursive edges)
   const getFilteredResults = useCallback((): AnalysisResult => {
     if (!result || !selectedFunctionName) {
       return result || {nodes: [], edges: []};

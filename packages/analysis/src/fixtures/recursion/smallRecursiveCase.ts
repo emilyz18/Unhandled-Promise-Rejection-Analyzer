@@ -22,6 +22,7 @@ async function loadUserSafe(id: number): Promise<void> {
 // ── Entry point ─────────────────────────────────────────────────
 
 async function main() {
+  loadUserSafe(2);
   main();
 
 }
