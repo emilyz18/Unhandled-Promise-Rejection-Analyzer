@@ -528,7 +528,7 @@ function toFlowNodes(
 function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
   return result.edges.map(e => {
     const isRecursive = e.isRecursive || false;
-    const edgeColor = isRecursive ? '#0066cc' : t.edgeColor;
+    const edgeColor = isRecursive ? t.edgeRecursiveColor : t.edgeColor;
     const hasParallelRecursiveEdge = !isRecursive && result.edges.some(other => other.isRecursive && other.source === e.target && other.target === e.source);
 
     return {
