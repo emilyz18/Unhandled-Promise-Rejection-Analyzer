@@ -25,13 +25,15 @@ const EXAMPLE_CODE = `\
 // ── Functions that can reject ────────────────────────────────────
 
 async function fetchUser(id: number): Promise<{ id: number; name: string }> {
-  if (id <= 0) throw new Error("Invalid user ID");
+  if (id < 0) throw new Error("User ID cannot be negative");
+  if (id === 0) throw new Error("User ID cannot be zero");
   return { id, name: "user_" + id };
 }
 
 function saveAuditLog(action: string): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!action) reject(new Error("Empty action"));
+    if (action === "forbidden") throw new Error("Forbidden action");
     else resolve();
   });
 }

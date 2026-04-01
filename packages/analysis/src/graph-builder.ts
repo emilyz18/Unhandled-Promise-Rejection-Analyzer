@@ -1,6 +1,6 @@
 import {Node} from 'ts-morph';
 import type {GraphNode, GraphEdge} from '../../types.ts';
-import type {RejectionInfo} from './rejection.ts';
+import type {RejectionPath} from './rejection.ts';
 import {
   getPromiseChainInfo,
   isInsideTryBlock,
@@ -17,13 +17,13 @@ export interface GraphBuildContext {
   edges: GraphEdge[];
   counter: number;
   funcMap: Map<string, Node>;
-  rejectionInfoByFunc: Map<string, RejectionInfo>;
+  rejectionInfoByFunc: Map<string, RejectionPath[]>;
   fileName: string;
 }
 
 export function createGraphBuildContext(
   funcMap: Map<string, Node>,
-  rejectionInfoByFunc: Map<string, RejectionInfo>,
+  rejectionInfoByFunc: Map<string, RejectionPath[]>,
   fileName: string,
 ): GraphBuildContext {
   return {
@@ -67,9 +67,18 @@ export function createRootNode(
   }
   ctx.nodes.push(node);
 
-  const rejectionInfo = ctx.rejectionInfoByFunc.get(funcName);
-  if (rejectionInfo?.hasRejection) {
-    createRejectionNode(ctx, rootId, rootId, funcName, rejectionInfo, []);
+  const rejectionPaths = ctx.rejectionInfoByFunc.get(funcName);
+  if (rejectionPaths && rejectionPaths.length > 0) {
+    for (const rejectionPath of rejectionPaths) {
+      createRejectionNode(
+        ctx,
+        rootId,
+        rootId,
+        funcName,
+        rejectionPath,
+        [],
+      );
+    }
   }
 
   return rootId;
@@ -141,10 +150,19 @@ export function expandFunction(
       target: nodeId,
     });
 
-    // Attach rejection node if this function can reject
-    const rejectionInfo = ctx.rejectionInfoByFunc.get(calleeName);
-    if (rejectionInfo?.hasRejection) {
-      createRejectionNode(ctx, nodeId, rootId, calleeName, rejectionInfo, pathConds);
+    // Attach rejection nodes if this function can reject
+    const rejectionPaths = ctx.rejectionInfoByFunc.get(calleeName);
+    if (rejectionPaths && rejectionPaths.length > 0) {
+      for (const rejectionPath of rejectionPaths) {
+        createRejectionNode(
+          ctx,
+          nodeId,
+          rootId,
+          calleeName,
+          rejectionPath,
+          pathConds,
+        );
+      }
     }
 
     // Recurse into callee if not already on this path (cycle prevention)
@@ -160,36 +178,35 @@ function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
 }
 
-function getRejectionLabel(rejectionType: 'throw' | 'reject' | 'both'): string {
+function getRejectionLabel(rejectionType: 'throw' | 'reject'): string {
   if (rejectionType === 'throw') return 'throw Error';
-  if (rejectionType === 'reject') return 'reject(err)';
-  return 'throw / reject';
+  return 'reject(err)';
 }
 
-/** Create a rejection outcome node for a function call. Each call gets its own rejection node. */
+/** Create a rejection outcome node for a function call. Each rejection point gets its own node. */
 function createRejectionNode(
   ctx: GraphBuildContext,
   sourceNodeId: string,
   rootId: string,
   funcName: string,
-  rejectionInfo: RejectionInfo,
+  rejectionPath: RejectionPath,
   parentPathConditions: string[],
 ): void {
-  // Each call node gets its own unique rejection node (not shared)
-  const rejectionNodeId = `outcome_${sourceNodeId}`;
+  // Each rejection point gets a unique node ID (based on line number to distinguish multiple rejections)
+  const rejectionNodeId = `outcome_${sourceNodeId}_line${rejectionPath.rejectionLine}`;
 
   // Combine parent path conditions with rejection-specific conditions
   const pathConds = filterControlFlowConditions([
     ...parentPathConditions,
-    ...rejectionInfo.rejectionPathConditions,
+    ...rejectionPath.rejectionPathConditions,
   ]);
 
   ctx.nodes.push({
     id: rejectionNodeId,
-    functionName: getRejectionLabel(rejectionInfo.rejectionType),
+    functionName: getRejectionLabel(rejectionPath.rejectionType),
     baseFunctionName: `${funcName}_rejection`,
     filePath: ctx.fileName,
-    callLine: rejectionInfo.firstRejectionLine,
+    callLine: rejectionPath.rejectionLine,
     promiseState: 'rejected',
     pathConditions: pathConds,
   });
