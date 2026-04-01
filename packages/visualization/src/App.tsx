@@ -575,16 +575,26 @@ function AppInner() {
       return result || {nodes: [], edges: []};
     }
 
-    // Find the function definition node (earliest occurrence by line number)
+    // Find the function definition node (the one with fewest incoming edges is the root, used to distinguish recursive calls)
     let definitionNodeId: string | null = null;
-    let earliestLine = Number.POSITIVE_INFINITY;
+    let minIncoming = Number.POSITIVE_INFINITY;
 
+    // First, build incoming edge counts
+    const incomingCount = new Map<string, number>();
+    for (const n of result.nodes) {
+      incomingCount.set(n.id, 0);
+    }
+    for (const e of result.edges) {
+      incomingCount.set(e.target, (incomingCount.get(e.target) ?? 0) + 1);
+    }
+
+    // Find the matching node with fewest incoming edges (closest to root)
     for (const n of result.nodes) {
       // Use baseFunctionName with full signature (e.g., "fetchUser(id)")
       if (n.baseFunctionName === selectedFunctionName) {
-        const lineNum = n.callLine ?? 0;
-        if (lineNum < earliestLine) {
-          earliestLine = lineNum;
+        const incomingEdges = incomingCount.get(n.id) ?? 0;
+        if (incomingEdges < minIncoming) {
+          minIncoming = incomingEdges;
           definitionNodeId = n.id;
         }
       }
