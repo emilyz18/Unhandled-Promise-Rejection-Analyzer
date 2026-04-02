@@ -155,14 +155,17 @@ export function expandFunction(
       isRecursive: false,
     });
 
-    // If recursive, add a back-edge from child to parent (blue dotted)
+    // If recursive, add a back-edge from child to the first occurrence of the recursive function (blue dotted)
     if (isRecursiveCall) {
-      ctx.edges.push({
-        id: `e_${nodeId}_${parentId}_recursive`,
-        source: nodeId,
-        target: parentId, // todo ezhang: point to the recursive callee. perhaps need a helper to find tbe fist occurance of the function call
-        isRecursive: true,
-      });
+      const recursiveTargetId = findFirstNodeForFunction(ctx, getFunctionSignature(calleeFunc) || calleeName);
+      if (recursiveTargetId) {
+        ctx.edges.push({
+          id: `e_${nodeId}_${recursiveTargetId}_recursive`,
+          source: nodeId,
+          target: recursiveTargetId,
+          isRecursive: true,
+        });
+      }
     }
 
     // Attach rejection nodes if this function can reject
@@ -191,6 +194,14 @@ export function expandFunction(
 
 function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
+}
+
+function findFirstNodeForFunction(
+  ctx: GraphBuildContext,
+  functionName: string,
+): string | null {
+  const node = ctx.nodes.find(n => n.baseFunctionName === functionName);
+  return node ? node.id : null;
 }
 
 function getRejectionLabel(rejectionType: 'throw' | 'reject'): string {
