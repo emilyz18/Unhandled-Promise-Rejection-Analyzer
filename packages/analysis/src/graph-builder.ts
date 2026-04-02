@@ -92,6 +92,7 @@ export function expandFunction(
   visited: Set<string>,
   rootId: string,
   parentPathConditions: string[],
+  callStack: Array<{ functionName: string; nodeId: string }> = [], // tracks the current call stack for recursion detection
 ): void {
   const calls = getDirectCalls(func);
   const executor = symbolicExecution(func);
@@ -155,9 +156,18 @@ export function expandFunction(
       isRecursive: false,
     });
 
-    // If recursive, add a back-edge from child to the first occurrence of the recursive function (blue dotted)
+    // If recursive, add a back-edge from child to the closest parent node in the call stack (blue dotted)
     if (isRecursiveCall) {
-      const recursiveTargetId = findFirstNodeForFunction(ctx, getFunctionSignature(calleeFunc) || calleeName);
+      const calleeSignature = getFunctionSignature(calleeFunc) || calleeName;
+      // search backwards from call stack to find the closest ancestor node that matches this function
+      let recursiveTargetId: string | null = null;
+      for (let i = callStack.length - 1; i >= 0; i--) {
+        if (callStack[i].functionName === calleeSignature) {
+          recursiveTargetId = callStack[i].nodeId;
+          break;
+        }
+      }
+      
       if (recursiveTargetId) {
         ctx.edges.push({
           id: `e_${nodeId}_${recursiveTargetId}_recursive`,
@@ -187,21 +197,17 @@ export function expandFunction(
     if (!isRecursiveCall) {
       const pathVisited = new Set(visited);
       pathVisited.add(calleeName);
-      expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds);
+      const newCallStack = [
+        ...callStack,
+        { functionName: getFunctionSignature(calleeFunc) || calleeName, nodeId },
+      ];
+      expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds, newCallStack);
     }
   }
 }
 
 function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
-}
-
-function findFirstNodeForFunction(
-  ctx: GraphBuildContext,
-  functionName: string,
-): string | null {
-  const node = ctx.nodes.find(n => n.baseFunctionName === functionName);
-  return node ? node.id : null;
 }
 
 function getRejectionLabel(rejectionType: 'throw' | 'reject'): string {
