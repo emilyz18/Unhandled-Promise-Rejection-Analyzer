@@ -105,7 +105,7 @@ export function Legend({theme}: {theme: Theme}) {
           <div
             className="legend-edge-row"
             style={{borderColor: t.border}}>
-            <svg width="40" height="12" style={{flexShrink: 0}}>
+            <svg width="25" height="12" style={{flexShrink: 0}}>
               <line
                 x1="0"
                 y1="8"
