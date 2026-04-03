@@ -25,13 +25,15 @@ const EXAMPLE_CODE = `\
 // ── Functions that can reject ────────────────────────────────────
 
 async function fetchUser(id: number): Promise<{ id: number; name: string }> {
-  if (id <= 0) throw new Error("Invalid user ID");
+  if (id < 0) throw new Error("User ID cannot be negative");
+  if (id === 0) throw new Error("User ID cannot be zero");
   return { id, name: "user_" + id };
 }
 
 function saveAuditLog(action: string): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!action) reject(new Error("Empty action"));
+    if (action === "forbidden") throw new Error("Forbidden action");
     else resolve();
   });
 }
@@ -522,16 +524,15 @@ function toFlowNodes(
 
 function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
   return result.edges.map(e => {
-    const isOutcomeEdge = e.target.startsWith('outcome_');
 
     return {
       id: e.id,
       source: e.source,
       target: e.target,
-      markerEnd: {type: 'arrowclosed' as const, color: t.edgeColor},
+      markerEnd: {type: 'arrowclosed' as const, color: t.edgeColor, width: 22, height: 4220},
       style: {
         stroke: t.edgeColor,
-        strokeWidth: isOutcomeEdge ? 1 : 1.5,
+        strokeWidth: 1.5,
       },
     };
   });

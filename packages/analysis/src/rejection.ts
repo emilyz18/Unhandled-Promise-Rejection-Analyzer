@@ -5,41 +5,37 @@ import {
 } from './ast-helpers.ts';
 import {symbolicExecution} from './symbolic-execution.ts';
 
-export interface RejectionInfo {
-  hasRejection: boolean;
-  rejectionType: 'throw' | 'reject' | 'both';
-  firstRejectionLine: number;
+export interface RejectionPath {
+  rejectionType: 'throw' | 'reject';
+  rejectionLine: number;
   rejectionPathConditions: string[];
 }
 
-/** Detect rejection/throw points in a function. */
-export function detectRejectionInfo(func: Node): RejectionInfo {
-  let hasThrow = false;
-  let hasReject = false;
-  let firstRejectionLine = 0;
-  let rejectionPathConditions: string[] = [];
-
+/** Detect rejection/throw points in a function, returning separate paths grouped by rejection type. */
+export function detectRejectionInfo(func: Node): RejectionPath[] {
+  const rejectionPaths: RejectionPath[] = [];
   const executor = symbolicExecution(func);
 
-  // Check for throw statements (only direct throws, not in nested functions)
+  // Collect all throw conditions
+  const throwConditions: string[] = [];
+  let firstThrowLine = 0;
   const throws = func.getDescendantsOfKind(SyntaxKind.ThrowStatement);
   for (const throwStmt of throws) {
     if (!isInNestedFunction(throwStmt, func)) {
-      hasThrow = true;
       const throwLine = throwStmt.getStartLineNumber();
-
-      if (!firstRejectionLine) {
-        firstRejectionLine = throwLine;
-        rejectionPathConditions = findRejectionPathConditions(
-          throwStmt,
-          throwLine,
-          executor,
-        );
-      }
+      if (!firstThrowLine) firstThrowLine = throwLine;
+      const conditions = findRejectionPathConditions(
+        throwStmt,
+        throwLine,
+        executor,
+      );
+      throwConditions.push(...conditions);
     }
   }
 
-  // Check for reject() calls in Promise constructor
+  // Collect all reject and throw conditions from Promise callbacks
+  const rejectConditions: string[] = [];
+  let firstRejectLine = 0;
   const newPromises = func
     .getDescendantsOfKind(SyntaxKind.NewExpression)
     .filter(n => n.getExpression().getText() === 'Promise');
@@ -49,35 +45,61 @@ export function detectRejectionInfo(func: Node): RejectionInfo {
 
     if (args.length > 0) {
       const callback = args[0];
+      
+      // Collect reject() calls
       const rejectCalls = callback
         .getDescendantsOfKind(SyntaxKind.CallExpression)
         .filter(call => call.getExpression().getText() === 'reject');
 
-      if (rejectCalls.length > 0) {
-        hasReject = true;
-        const rejectLine = rejectCalls[0].getStartLineNumber();
-
-        if (!firstRejectionLine) {
-          firstRejectionLine = rejectLine;
-          rejectionPathConditions = findRejectionPathConditions(
-            rejectCalls[0],
-            rejectLine,
-            executor,
-          );
-        }
+      for (const rejectCall of rejectCalls) {
+        const rejectLine = rejectCall.getStartLineNumber();
+        if (!firstRejectLine) firstRejectLine = rejectLine;
+        const conditions = findRejectionPathConditions(
+          rejectCall,
+          rejectLine,
+          executor,
+        );
+        rejectConditions.push(...conditions);
+      }
+      
+      // Also collect throw statements inside the Promise callback
+      const throwsInCallback = callback
+        .getDescendantsOfKind(SyntaxKind.ThrowStatement);
+      
+      for (const throwStmt of throwsInCallback) {
+        const throwLine = throwStmt.getStartLineNumber();
+        if (!firstThrowLine) firstThrowLine = throwLine;
+        const conditions = findRejectionPathConditions(
+          throwStmt,
+          throwLine,
+          executor,
+        );
+        throwConditions.push(...conditions);
       }
     }
   }
 
-  const rejectionType: RejectionInfo['rejectionType'] =
-    hasThrow && hasReject ? 'both' : hasReject ? 'reject' : 'throw';
+  // Push rejection nodes (both throw error and reject) after all conditions have been collected
+  
+  // Push single rejection node for all throws
+  if (throwConditions.length > 0) {
+    rejectionPaths.push({
+      rejectionType: 'throw',
+      rejectionLine: firstThrowLine,
+      rejectionPathConditions: throwConditions,
+    });
+  }
 
-  return {
-    hasRejection: hasThrow || hasReject,
-    rejectionType,
-    firstRejectionLine,
-    rejectionPathConditions,
-  };
+  // Push single rejection node for all rejects
+  if (rejectConditions.length > 0) {
+    rejectionPaths.push({
+      rejectionType: 'reject',
+      rejectionLine: firstRejectLine,
+      rejectionPathConditions: rejectConditions,
+    });
+  }
+
+  return rejectionPaths;
 }
 
 /** Find path conditions leading to a rejection, trying if-statement extraction first. */
