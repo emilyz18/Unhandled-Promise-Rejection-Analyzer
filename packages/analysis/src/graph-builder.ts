@@ -97,6 +97,14 @@ export function expandFunction(
   const calls = getDirectCalls(func);
   const executor = symbolicExecution(func);
 
+  // Initialize call stack with the root function on first call
+  if (callStack.length === 0) {
+    const parentNode = ctx.nodes.find(n => n.id === parentId);
+    if (parentNode) {
+      callStack = [{ functionName: parentNode.baseFunctionName, nodeId: parentId }];
+    }
+  }
+
   for (const call of calls) {
     if (!Node.isCallExpression(call)) continue;
 
