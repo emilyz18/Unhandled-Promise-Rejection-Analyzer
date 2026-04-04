@@ -152,11 +152,14 @@ export function expandFunction(
     const isRecursiveCall = visited.has(calleeName);
 
     // Normal parent -> child edge (solid)
+    const edgeMeta = computeEdgeMetadata(isPromise, isAwaited, isObserved, chain, promiseState);
     ctx.edges.push({
       id: `e_${parentId}_${nodeId}`,
       source: parentId,
       target: nodeId,
+      line,
       isRecursive: false,
+      ...edgeMeta,
     });
 
     // If recursive, add a back-edge from child to the closest parent node in the call stack (blue dotted)
@@ -176,6 +179,7 @@ export function expandFunction(
           id: `e_${nodeId}_${recursiveTargetId}_recursive`,
           source: nodeId,
           target: recursiveTargetId,
+          label: "recursive",
           isRecursive: true,
         });
       }
@@ -220,6 +224,30 @@ export function expandFunction(
   }
 }
 
+/** Derive edge label, observation, and handling from the call-site analysis. */
+function computeEdgeMetadata(
+  isPromise: boolean,
+  isAwaited: boolean | Node | null,
+  isObserved: boolean,
+  chain: { isChained: boolean; hasErrorHandler: boolean },
+  promiseState: GraphNode["promiseState"],
+): { label?: string; observation?: GraphEdge["observation"]; handling?: GraphEdge["handling"] } {
+  if (!isPromise) {
+    return { observation: "observed", handling: "n/a" };
+  }
+  if (!isObserved) {
+    return { label: "bare call", observation: "unobserved", handling: "n/a" };
+  }
+  if (isAwaited) {
+    const handling = promiseState === "handled" ? "handled" : "unhandled";
+    return { label: "await", observation: "observed", handling };
+  }
+  if (chain.hasErrorHandler) {
+    return { label: ".then/.catch", observation: "observed", handling: "handled" };
+  }
+  return { label: ".then", observation: "observed", handling: "unhandled" };
+}
+
 function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
 }
@@ -261,5 +289,6 @@ function createRejectionNode(
     id: `e_${sourceNodeId}_${rejectionNodeId}`,
     source: sourceNodeId,
     target: rejectionNodeId,
+    label: rejectionPath.rejectionType === "throw" ? "may throw" : "may reject",
   });
 }

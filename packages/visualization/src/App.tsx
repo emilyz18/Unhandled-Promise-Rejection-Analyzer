@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import {
   ReactFlow,
   Background,
@@ -12,7 +12,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
-import type { AnalysisResult, GraphEdge, GraphNode } from "../../types.ts";
+import type { AnalysisResult, GraphNode } from "../../types.ts";
 import { Legend } from "./components/legend/Legend.tsx";
 import { FunctionSelector } from "./components/function-selector/FunctionSelector.tsx";
 import { layoutGraph } from "./layoutGraph.ts";
@@ -200,12 +200,14 @@ function toFlowNodes(
   type XY = { x: number; y: number };
   type EdgeT = (typeof result.edges)[number];
 
-  const stateStyles = {
-    neutral: {
-      background: t.nodeNeutralBg,
-      border: t.nodeNeutralBorder,
-      color: t.nodeNeutralText,
-    },
+  const neutralStyle = {
+    background: t.nodeNeutralBg,
+    border: t.nodeNeutralBorder,
+    color: t.nodeNeutralText,
+  };
+  const stateStyles: Record<GraphNode["promiseState"], { background: string; border: string; color: string }> = {
+    synchronous: neutralStyle,
+    handled: neutralStyle,
     unhandled: {
       background: t.nodeUnhandledBg,
       border: t.nodeUnhandledBorder,
@@ -221,7 +223,7 @@ function toFlowNodes(
       border: t.nodeRejectedBorder,
       color: t.nodeRejectedText,
     },
-  } as Record<string, { background: string; border: string; color: string }>;
+  };
 
   const nodeById = new Map(result.nodes.map((n) => [n.id, n]));
 
@@ -525,7 +527,7 @@ function toFlowNodes(
   }
 
   const flowNodes = result.nodes.map((n) => {
-    const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
+    const s = stateStyles[n.promiseState];
     const meta = nodeMeta.get(n.id)!;
     const calculatedPos = positionById.get(n.id);
     return {
@@ -559,6 +561,14 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
       id: e.id,
       source: e.source,
       target: e.target,
+      label: e.label,
+      labelStyle: e.label
+        ? { fontSize: 10, fontFamily: FONT_MONO, fill: edgeColor, fontWeight: 500 }
+        : undefined,
+      labelBgStyle: e.label
+        ? { fill: t.bg, fillOpacity: 0.85 }
+        : undefined,
+      labelBgPadding: e.label ? ([4, 2] as [number, number]) : undefined,
       markerEnd: {
         type: "arrowclosed" as const,
         color: edgeColor,
@@ -599,7 +609,7 @@ function AppInner() {
 
   // Filter nodes and edges based on selected function
   // Filter the existing analysis to show only nodes and edges related to that function, by first finding the root (least number of non-recursive edges)
-  const getFilteredResults = useCallback((): AnalysisResult => {
+  const filteredResult = useMemo((): AnalysisResult => {
     if (!result || !selectedFunctionName) {
       return result || { nodes: [], edges: [] };
     }
@@ -679,7 +689,7 @@ function AppInner() {
         n.id === definitionNodeId
           ? {
               ...n,
-              promiseState: "neutral" as const,
+              promiseState: "synchronous" as const,
               functionName: cleanFunctionName,
             }
           : n,
@@ -690,10 +700,21 @@ function AppInner() {
     );
 
     return {
-      nodes: filteredNodes as GraphNode[],
-      edges: filteredEdges as GraphEdge[],
+      nodes: filteredNodes,
+      edges: filteredEdges,
     };
   }, [result, selectedFunctionName]);
+
+  // Summary stats derived from the filtered result
+  const stats = useMemo(() => {
+    const counts = { handled: 0, unhandled: 0, unobserved: 0, rejected: 0 };
+    for (const n of filteredResult.nodes) {
+      if (n.promiseState in counts) {
+        counts[n.promiseState as keyof typeof counts]++;
+      }
+    }
+    return counts;
+  }, [filteredResult]);
 
   // ── Resize drag handling of the editor ──────────────────────────────────────────────
 
@@ -790,7 +811,6 @@ function AppInner() {
 
         // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
         const defaultFunction = entryPoints[0]?.baseFunctionName || null;
-        console.log("Setting selectedFunctionName to:", defaultFunction);
         setSelectedFunctionName(defaultFunction);
         pendingFitRef.current = true;
         setEditorOpen(false);
@@ -800,7 +820,7 @@ function AppInner() {
         setLoading(false);
       }
     },
-    [fitView],
+    [],
   );
 
   return (
@@ -903,8 +923,8 @@ function AppInner() {
       {/* ── Graph panel ──────────────────────────────────────────── */}
       <div className="graph-panel">
         <ReactFlow
-          nodes={result ? toFlowNodes(getFilteredResults(), t, rootAnchor) : []}
-          edges={result ? toFlowEdges(getFilteredResults(), t) : []}
+          nodes={result ? toFlowNodes(filteredResult, t, rootAnchor) : []}
+          edges={result ? toFlowEdges(filteredResult, t) : []}
           fitView
           minZoom={selectedFunctionName ? 0.5 : 0.1}
           maxZoom={selectedFunctionName ? FIT_VIEW_MAX_ZOOM : 2.0}
@@ -950,6 +970,63 @@ function AppInner() {
                 onSelectFunction={setSelectedFunctionName}
                 theme={theme}
               />
+            </Panel>
+          )}
+          {result && (stats.unhandled > 0 || stats.unobserved > 0 || stats.rejected > 0) && (
+            <Panel position="bottom-right">
+              <div
+                style={{
+                  display: "flex",
+                  gap: 6,
+                  padding: "5px 10px",
+                  background: t.panelBg,
+                  border: `1px solid ${t.border}`,
+                  borderRadius: 6,
+                  fontFamily: FONT_MONO,
+                  fontSize: 11,
+                  flexWrap: "wrap",
+                }}
+              >
+                {stats.unhandled > 0 && (
+                  <span
+                    style={{
+                      padding: "2px 8px",
+                      borderRadius: 4,
+                      background: t.nodeUnhandledBg,
+                      border: `1px solid ${t.nodeUnhandledBorder}`,
+                      color: t.nodeUnhandledText,
+                    }}
+                  >
+                    {stats.unhandled} unhandled
+                  </span>
+                )}
+                {stats.unobserved > 0 && (
+                  <span
+                    style={{
+                      padding: "2px 8px",
+                      borderRadius: 4,
+                      background: t.nodeUnobservedBg,
+                      border: `1px solid ${t.nodeUnobservedBorder}`,
+                      color: t.nodeUnobservedText,
+                    }}
+                  >
+                    {stats.unobserved} unobserved
+                  </span>
+                )}
+                {stats.rejected > 0 && (
+                  <span
+                    style={{
+                      padding: "2px 8px",
+                      borderRadius: 4,
+                      background: t.nodeRejectedBg,
+                      border: `1px solid ${t.nodeRejectedBorder}`,
+                      color: t.nodeRejectedText,
+                    }}
+                  >
+                    {stats.rejected} rejected
+                  </span>
+                )}
+              </div>
             </Panel>
           )}
         </ReactFlow>

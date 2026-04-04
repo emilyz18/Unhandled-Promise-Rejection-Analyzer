@@ -64,6 +64,10 @@ export function returnsPromise(func: Node): boolean {
   // Check for `new Promise(...)` in the body, skipping nested functions
   let found = false;
   func.forEachDescendant((node, traversal) => {
+    if (found) {
+      traversal.stop();
+      return;
+    }
     if (
       node !== func &&
       (Node.isArrowFunction(node) ||
@@ -78,6 +82,7 @@ export function returnsPromise(func: Node): boolean {
       node.getExpression().getText() === "Promise"
     ) {
       found = true;
+      traversal.stop();
     }
   });
   return found;

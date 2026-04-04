@@ -8,10 +8,10 @@ export function Legend({ theme }: { theme: Theme }) {
 
   const legendItems = [
     {
-      label: "synchronous",
+      label: "synchronous / handled",
       bg: t.nodeNeutralBg,
       border: t.nodeNeutralBorder,
-      description: "Go inside this function to fix promise issues",
+      description: "No promise issues — synchronous or properly caught",
     },
     {
       label: "unhandled",
@@ -26,7 +26,12 @@ export function Legend({ theme }: { theme: Theme }) {
       border: t.nodeUnobservedBorder,
       description: "A promise is created but never awaited or chained",
     },
-    { label: "rejected", bg: t.nodeRejectedBg, border: t.nodeRejectedBorder },
+    {
+      label: "rejected",
+      bg: t.nodeRejectedBg,
+      border: t.nodeRejectedBorder,
+      description: "Function may throw or reject",
+    },
   ] as const;
 
   return (
