@@ -1,4 +1,4 @@
-export type Theme = 'light' | 'dark';
+export type Theme = "light" | "dark";
 
 interface ThemeTokens {
   // surfaces
@@ -95,4 +95,4 @@ const dark: ThemeTokens = {
   nodeRejectedText: '#E9D5FF',
 };
 
-export const tokens: Record<Theme, ThemeTokens> = {light, dark};
+export const tokens: Record<Theme, ThemeTokens> = { light, dark };

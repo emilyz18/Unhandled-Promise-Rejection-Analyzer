@@ -10,7 +10,9 @@
 
 .editor-panel {
   overflow: hidden;
-  transition: width 250ms ease, min-width 250ms ease;
+  transition:
+    width 250ms ease,
+    min-width 250ms ease;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -59,7 +61,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #DC2626;
+  color: #dc2626;
 }
 
 .resize-handle {
@@ -148,4 +150,20 @@
 .editor-button-group {
   display: flex;
   gap: 6px;
+}
+
+/* ── Clickable node hover effect ─────────────────────────────────────────── */
+
+.react-flow__node.clickable-node:hover {
+  filter: brightness(0.92);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.4);
+  transition:
+    filter 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.react-flow__node.clickable-node {
+  transition:
+    filter 0.15s ease,
+    box-shadow 0.15s ease;
 }
