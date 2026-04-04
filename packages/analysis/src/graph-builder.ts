@@ -123,12 +123,16 @@ export function expandFunction(
     // Determine promise status for this call site
     const callParent = call.getParent();
     const isAwaited = callParent && Node.isAwaitExpression(callParent);
+    const isVoided = callParent && Node.isVoidExpression(callParent);
     const chain = getPromiseChainInfo(call);
-    const isObserved = !!isAwaited || chain.isChained;
+    const isObserved = !!isAwaited || !!isVoided || chain.isChained;
     const isPromise = returnsPromise(calleeFunc);
 
     let promiseState: GraphNode["promiseState"];
     if (!isPromise) {
+      promiseState = "neutral";
+    } else if (isVoided) {
+      // void somePromise() is intentional fire-and-forget — not a bug
       promiseState = "neutral";
     } else if (!isObserved) {
       promiseState = "unobserved";
@@ -155,6 +159,7 @@ export function expandFunction(
     const edgeMeta = computeEdgeMetadata(
       isPromise,
       isAwaited,
+      isVoided,
       isObserved,
       chain,
       promiseState,
@@ -234,6 +239,7 @@ export function expandFunction(
 function computeEdgeMetadata(
   isPromise: boolean,
   isAwaited: boolean | Node | null | undefined,
+  isVoided: boolean | Node | null | undefined,
   isObserved: boolean,
   chain: { isChained: boolean; hasErrorHandler: boolean },
   promiseState: GraphNode["promiseState"],
@@ -244,6 +250,9 @@ function computeEdgeMetadata(
 } {
   if (!isPromise) {
     return { observation: "observed", handling: "n/a" };
+  }
+  if (isVoided) {
+    return { label: "void", observation: "observed", handling: "n/a" };
   }
   if (!isObserved) {
     return { label: "bare call", observation: "unobserved", handling: "n/a" };
@@ -351,6 +360,7 @@ function createRejectionNode(
     callLine: rejectionPath.rejectionLine,
     promiseState: "rejected",
     pathConditions: pathConds,
+    isRejection: true,
   });
 
   ctx.edges.push({

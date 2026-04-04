@@ -11,6 +11,7 @@ export interface GraphNode {
   position?: { x: number; y: number };
   ifCondition?: string;
   isEntryPoint?: boolean; // Whether this is an explicitly called entry point function
+  isRejection?: boolean; // Whether this is a rejection outcome node (hidden by default, revealed on click)
 }
 
 export interface GraphEdge {

@@ -196,6 +196,8 @@ function toFlowNodes(
   result: AnalysisResult,
   t: typeof tokens.light,
   rootAnchorTopLeft: { x: number; y: number },
+  nodesWithHiddenRejections?: Set<string>,
+  rejectionParentIds?: Set<string>,
 ): Node[] {
   type XY = { x: number; y: number };
   type EdgeT = (typeof result.edges)[number];
@@ -258,6 +260,11 @@ function toFlowNodes(
     if (n.callLine) lines.push(`Line: ${n.callLine}`);
     if (n.ifCondition) lines.push(n.ifCondition);
     if (n.pathConditions.length) lines.push(`${n.pathConditions.join(", ")}`);
+    if (nodesWithHiddenRejections?.has(n.id)) {
+      lines.push("\u26A0 may reject (click to show)");
+    } else if (rejectionParentIds?.has(n.id)) {
+      lines.push("\u26A0 click to hide rejections");
+    }
 
     const maxLineChars = Math.max(...lines.map((l) => l.length));
     const widthCh = Math.max(
@@ -533,10 +540,12 @@ function toFlowNodes(
     const s = stateStyles[n.promiseState];
     const meta = nodeMeta.get(n.id)!;
     const calculatedPos = positionById.get(n.id);
+    const isClickable = rejectionParentIds?.has(n.id);
     return {
       id: n.id,
       position: calculatedPos ?? n.position ?? { x: 0, y: 0 },
       data: { label: meta.lines.join("\n") },
+      className: isClickable ? "clickable-node" : undefined,
       style: {
         background: s.background,
         border: `1.5px solid ${s.border}`,
@@ -548,6 +557,7 @@ function toFlowNodes(
         whiteSpace: "pre-wrap" as const,
         width: `${meta.widthCh}ch`,
         lineHeight: 1.5,
+        cursor: isClickable ? "pointer" : undefined,
       },
     };
   });
@@ -564,17 +574,10 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
       id: e.id,
       source: e.source,
       target: e.target,
-      label: e.label,
-      labelStyle: e.label
-        ? {
-            fontSize: 10,
-            fontFamily: FONT_MONO,
-            fill: edgeColor,
-            fontWeight: 500,
-          }
-        : undefined,
-      labelBgStyle: e.label ? { fill: t.bg, fillOpacity: 0.85 } : undefined,
-      labelBgPadding: e.label ? ([4, 2] as [number, number]) : undefined,
+      label: undefined,
+      labelStyle: undefined,
+      labelBgStyle: undefined,
+      labelBgPadding: undefined,
       markerEnd: {
         type: "arrowclosed" as const,
         color: edgeColor,
@@ -605,6 +608,9 @@ function AppInner() {
     string | null
   >(null);
   const [unobservedPanelOpen, setUnobservedPanelOpen] = useState(true);
+  const [revealedRejections, setRevealedRejections] = useState<Set<string>>(
+    () => new Set(),
+  );
   const pendingFitRef = useRef(false);
   const { fitView } = useReactFlow();
 
@@ -712,6 +718,117 @@ function AppInner() {
     };
   }, [result, selectedFunctionName]);
 
+  // Filter out hidden rejection nodes, and track which nodes have rejection children
+  const { displayResult, rejectionParentIds, nodesWithHiddenRejections } =
+    useMemo(() => {
+      // ── Prune branches that are entirely safe (neutral / handled) ───
+      const isSafe = (s: string) => s === "neutral" || s === "handled";
+
+      const nodeMap = new Map(filteredResult.nodes.map((n) => [n.id, n]));
+
+      // Build outgoing adjacency (excluding recursive edges)
+      const childrenOf = new Map<string, string[]>();
+      for (const n of filteredResult.nodes) childrenOf.set(n.id, []);
+      for (const e of filteredResult.edges) {
+        if (!e.isRecursive) childrenOf.get(e.source)?.push(e.target);
+      }
+
+      // Find roots (no incoming non-recursive edges)
+      const hasIncoming = new Set<string>();
+      for (const e of filteredResult.edges) {
+        if (!e.isRecursive) hasIncoming.add(e.target);
+      }
+      const rootIds = new Set(
+        filteredResult.nodes
+          .filter((n) => !hasIncoming.has(n.id))
+          .map((n) => n.id),
+      );
+
+      // For each node, is its entire subtree safe?
+      const cache = new Map<string, boolean>();
+      const isSubtreeSafe = (id: string): boolean => {
+        if (cache.has(id)) return cache.get(id)!;
+        const node = nodeMap.get(id);
+        if (!node || !isSafe(node.promiseState)) {
+          cache.set(id, false);
+          return false;
+        }
+        const safe = (childrenOf.get(id) ?? []).every((c) => isSubtreeSafe(c));
+        cache.set(id, safe);
+        return safe;
+      };
+      for (const n of filteredResult.nodes) isSubtreeSafe(n.id);
+
+      // Walk from roots, skipping entirely-safe child subtrees
+      const kept = new Set<string>();
+      const walk = (id: string) => {
+        kept.add(id);
+        for (const child of childrenOf.get(id) ?? []) {
+          if (!isSubtreeSafe(child)) walk(child);
+        }
+      };
+      for (const rid of rootIds) walk(rid);
+
+      const safePruned = {
+        nodes: filteredResult.nodes.filter((n) => kept.has(n.id)),
+        edges: filteredResult.edges.filter(
+          (e) => kept.has(e.source) && kept.has(e.target),
+        ),
+      };
+
+      // ── Rejection node hiding ──────────────────────────────────────
+      // Find all parent nodes that have rejection children
+      const allRejectionParents = new Set<string>();
+      for (const e of safePruned.edges) {
+        const targetNode = nodeMap.get(e.target);
+        if (targetNode?.isRejection) {
+          allRejectionParents.add(e.source);
+        }
+      }
+
+      // Determine which rejection nodes should be hidden
+      const hiddenRejectionIds = new Set<string>();
+      const parentsWithHidden = new Set<string>();
+      for (const e of safePruned.edges) {
+        const targetNode = nodeMap.get(e.target);
+        if (targetNode?.isRejection && !revealedRejections.has(e.source)) {
+          hiddenRejectionIds.add(targetNode.id);
+          parentsWithHidden.add(e.source);
+        }
+      }
+
+      const visibleNodes = safePruned.nodes.filter(
+        (n) => !hiddenRejectionIds.has(n.id),
+      );
+      const visibleNodeIds = new Set(visibleNodes.map((n) => n.id));
+      const visibleEdges = safePruned.edges.filter(
+        (e) => visibleNodeIds.has(e.source) && visibleNodeIds.has(e.target),
+      );
+
+      return {
+        displayResult: { nodes: visibleNodes, edges: visibleEdges },
+        rejectionParentIds: allRejectionParents,
+        nodesWithHiddenRejections: parentsWithHidden,
+      };
+    }, [filteredResult, revealedRejections]);
+
+  // Toggle rejection visibility for a node
+  const onNodeClick = useCallback(
+    (_event: React.MouseEvent, node: Node) => {
+      if (!rejectionParentIds.has(node.id)) return;
+      setRevealedRejections((prev) => {
+        const next = new Set(prev);
+        if (next.has(node.id)) {
+          next.delete(node.id);
+        } else {
+          next.add(node.id);
+        }
+        return next;
+      });
+    },
+    [rejectionParentIds],
+  );
+
   // List of unobserved promises for the detail panel
   const unobservedList = useMemo(() => {
     return filteredResult.nodes
@@ -722,7 +839,7 @@ function AppInner() {
       }));
   }, [filteredResult]);
 
-  // Summary stats derived from the filtered result
+  // Summary stats derived from the filtered result (counts from full result, not display-filtered)
   const stats = useMemo(() => {
     const counts = { handled: 0, unhandled: 0, unobserved: 0, rejected: 0 };
     for (const n of filteredResult.nodes) {
@@ -828,6 +945,7 @@ function AppInner() {
       // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
       const defaultFunction = entryPoints[0]?.baseFunctionName || null;
       setSelectedFunctionName(defaultFunction);
+      setRevealedRejections(new Set());
       pendingFitRef.current = true;
       setEditorOpen(false);
     } catch (err) {
@@ -937,8 +1055,19 @@ function AppInner() {
       {/* ── Graph panel ──────────────────────────────────────────── */}
       <div className="graph-panel">
         <ReactFlow
-          nodes={result ? toFlowNodes(filteredResult, t, rootAnchor) : []}
-          edges={result ? toFlowEdges(filteredResult, t) : []}
+          nodes={
+            result
+              ? toFlowNodes(
+                  displayResult,
+                  t,
+                  rootAnchor,
+                  nodesWithHiddenRejections,
+                  rejectionParentIds,
+                )
+              : []
+          }
+          edges={result ? toFlowEdges(displayResult, t) : []}
+          onNodeClick={onNodeClick}
           fitView
           minZoom={selectedFunctionName ? 0.5 : 0.1}
           maxZoom={selectedFunctionName ? FIT_VIEW_MAX_ZOOM : 2.0}
@@ -994,133 +1123,143 @@ function AppInner() {
                 <div
                   style={{
                     display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-end",
                     gap: 6,
-                    padding: "5px 10px",
-                    background: t.panelBg,
-                    border: `1px solid ${t.border}`,
-                    borderRadius: 6,
-                    fontFamily: FONT_MONO,
-                    fontSize: 11,
-                    flexWrap: "wrap",
                   }}
                 >
-                  {stats.unhandled > 0 && (
-                    <span
+                  {unobservedList.length > 0 && (
+                    <div
                       style={{
-                        padding: "2px 8px",
-                        borderRadius: 4,
-                        background: t.nodeUnhandledBg,
-                        border: `1px solid ${t.nodeUnhandledBorder}`,
-                        color: t.nodeUnhandledText,
-                      }}
-                    >
-                      {stats.unhandled} unhandled
-                    </span>
-                  )}
-                  {stats.unobserved > 0 && (
-                    <span
-                      style={{
-                        padding: "2px 8px",
-                        borderRadius: 4,
-                        background: t.nodeUnobservedBg,
+                        background: t.panelBg,
                         border: `1px solid ${t.nodeUnobservedBorder}`,
-                        color: t.nodeUnobservedText,
+                        borderRadius: 6,
+                        fontFamily: FONT_MONO,
+                        fontSize: 11,
+                        maxWidth: 320,
+                        overflow: "hidden",
+                        display: "flex",
+                        flexDirection: "column",
                       }}
                     >
-                      {stats.unobserved} unobserved
-                    </span>
+                      {unobservedPanelOpen && (
+                        <div style={{ padding: "4px 0", order: 0 }}>
+                          {unobservedList.map((item, i) => (
+                            <div
+                              key={i}
+                              style={{
+                                padding: "3px 10px",
+                                color: t.text,
+                                borderBottom:
+                                  i < unobservedList.length - 1
+                                    ? `1px solid ${t.border}`
+                                    : "none",
+                              }}
+                            >
+                              <span style={{ color: t.nodeUnobservedText }}>
+                                {item.functionName}
+                              </span>
+                              {item.line && (
+                                <span
+                                  style={{
+                                    color: t.textMuted,
+                                    marginLeft: 8,
+                                  }}
+                                >
+                                  :{item.line}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <button
+                        onClick={() => setUnobservedPanelOpen((prev) => !prev)}
+                        style={{
+                          width: "100%",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          padding: "6px 10px",
+                          background: t.nodeUnobservedBg,
+                          border: "none",
+                          borderTop: unobservedPanelOpen
+                            ? `1px solid ${t.nodeUnobservedBorder}`
+                            : "none",
+                          color: t.nodeUnobservedText,
+                          fontFamily: FONT_MONO,
+                          fontSize: 11,
+                          cursor: "pointer",
+                          fontWeight: 600,
+                          order: 1,
+                        }}
+                      >
+                        <span>
+                          {unobservedList.length} unobserved promise
+                          {unobservedList.length !== 1 ? "s" : ""}
+                        </span>
+                        <span style={{ marginLeft: 8 }}>
+                          {unobservedPanelOpen ? "\u25BC" : "\u25B2"}
+                        </span>
+                      </button>
+                    </div>
                   )}
-                  {stats.rejected > 0 && (
-                    <span
-                      style={{
-                        padding: "2px 8px",
-                        borderRadius: 4,
-                        background: t.nodeRejectedBg,
-                        border: `1px solid ${t.nodeRejectedBorder}`,
-                        color: t.nodeRejectedText,
-                      }}
-                    >
-                      {stats.rejected} rejected
-                    </span>
-                  )}
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 6,
+                      padding: "5px 10px",
+                      background: t.panelBg,
+                      border: `1px solid ${t.border}`,
+                      borderRadius: 6,
+                      fontFamily: FONT_MONO,
+                      fontSize: 11,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    {stats.unhandled > 0 && (
+                      <span
+                        style={{
+                          padding: "2px 8px",
+                          borderRadius: 4,
+                          background: t.nodeUnhandledBg,
+                          border: `1px solid ${t.nodeUnhandledBorder}`,
+                          color: t.nodeUnhandledText,
+                        }}
+                      >
+                        {stats.unhandled} unhandled
+                      </span>
+                    )}
+                    {stats.unobserved > 0 && (
+                      <span
+                        style={{
+                          padding: "2px 8px",
+                          borderRadius: 4,
+                          background: t.nodeUnobservedBg,
+                          border: `1px solid ${t.nodeUnobservedBorder}`,
+                          color: t.nodeUnobservedText,
+                        }}
+                      >
+                        {stats.unobserved} unobserved
+                      </span>
+                    )}
+                    {stats.rejected > 0 && (
+                      <span
+                        style={{
+                          padding: "2px 8px",
+                          borderRadius: 4,
+                          background: t.nodeRejectedBg,
+                          border: `1px solid ${t.nodeRejectedBorder}`,
+                          color: t.nodeRejectedText,
+                        }}
+                      >
+                        {stats.rejected} rejected
+                      </span>
+                    )}
+                  </div>
                 </div>
               </Panel>
             )}
-          {result && unobservedList.length > 0 && (
-            <Panel position="bottom-left">
-              <div
-                style={{
-                  background: t.panelBg,
-                  border: `1px solid ${t.nodeUnobservedBorder}`,
-                  borderRadius: 6,
-                  fontFamily: FONT_MONO,
-                  fontSize: 11,
-                  maxWidth: 320,
-                  overflow: "hidden",
-                }}
-              >
-                <button
-                  onClick={() => setUnobservedPanelOpen((prev) => !prev)}
-                  style={{
-                    width: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "6px 10px",
-                    background: t.nodeUnobservedBg,
-                    border: "none",
-                    borderBottom: unobservedPanelOpen
-                      ? `1px solid ${t.nodeUnobservedBorder}`
-                      : "none",
-                    color: t.nodeUnobservedText,
-                    fontFamily: FONT_MONO,
-                    fontSize: 11,
-                    cursor: "pointer",
-                    fontWeight: 600,
-                  }}
-                >
-                  <span>
-                    {unobservedList.length} unobserved promise
-                    {unobservedList.length !== 1 ? "s" : ""}
-                  </span>
-                  <span style={{ marginLeft: 8 }}>
-                    {unobservedPanelOpen ? "\u25B2" : "\u25BC"}
-                  </span>
-                </button>
-                {unobservedPanelOpen && (
-                  <div style={{ padding: "4px 0" }}>
-                    {unobservedList.map((item, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          padding: "3px 10px",
-                          color: t.text,
-                          borderBottom:
-                            i < unobservedList.length - 1
-                              ? `1px solid ${t.border}`
-                              : "none",
-                        }}
-                      >
-                        <span style={{ color: t.nodeUnobservedText }}>
-                          {item.functionName}
-                        </span>
-                        {item.line && (
-                          <span
-                            style={{
-                              color: t.textMuted,
-                              marginLeft: 8,
-                            }}
-                          >
-                            :{item.line}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Panel>
-          )}
         </ReactFlow>
 
         {!result && (

@@ -151,3 +151,19 @@
   display: flex;
   gap: 6px;
 }
+
+/* ── Clickable node hover effect ─────────────────────────────────────────── */
+
+.react-flow__node.clickable-node:hover {
+  filter: brightness(0.92);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.4);
+  transition:
+    filter 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.react-flow__node.clickable-node {
+  transition:
+    filter 0.15s ease,
+    box-shadow 0.15s ease;
+}
