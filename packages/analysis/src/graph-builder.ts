@@ -92,9 +92,18 @@ export function expandFunction(
   visited: Set<string>,
   rootId: string,
   parentPathConditions: string[],
+  callStack: Array<{ functionName: string; nodeId: string }> = [], // tracks the current call stack for recursion detection
 ): void {
   const calls = getDirectCalls(func);
   const executor = symbolicExecution(func);
+
+  // Initialize call stack with the root function on first call
+  if (callStack.length === 0) {
+    const parentNode = ctx.nodes.find(n => n.id === parentId);
+    if (parentNode) {
+      callStack = [{ functionName: parentNode.baseFunctionName, nodeId: parentId }];
+    }
+  }
 
   for (const call of calls) {
     if (!Node.isCallExpression(call)) continue;
@@ -144,11 +153,38 @@ export function expandFunction(
       pathConditions: pathConds,
     });
 
+    // Check if this is a recursive call before creating the edge
+    const isRecursiveCall = visited.has(calleeName);
+
+    // Normal parent -> child edge (solid)
     ctx.edges.push({
       id: `e_${parentId}_${nodeId}`,
       source: parentId,
       target: nodeId,
+      isRecursive: false,
     });
+
+    // If recursive, add a back-edge from child to the closest parent node in the call stack (blue dotted)
+    if (isRecursiveCall) {
+      const calleeSignature = getFunctionSignature(calleeFunc) || calleeName;
+      // search backwards from call stack to find the closest ancestor node that matches this function
+      let recursiveTargetId: string | null = null;
+      for (let i = callStack.length - 1; i >= 0; i--) {
+        if (callStack[i].functionName === calleeSignature) {
+          recursiveTargetId = callStack[i].nodeId;
+          break;
+        }
+      }
+      
+      if (recursiveTargetId) {
+        ctx.edges.push({
+          id: `e_${nodeId}_${recursiveTargetId}_recursive`,
+          source: nodeId,
+          target: recursiveTargetId,
+          isRecursive: true,
+        });
+      }
+    }
 
     // Attach rejection nodes if this function can reject
     const rejectionPaths = ctx.rejectionInfoByFunc.get(calleeName);
@@ -166,10 +202,14 @@ export function expandFunction(
     }
 
     // Recurse into callee if not already on this path (cycle prevention)
-    if (!visited.has(calleeName)) {
+    if (!isRecursiveCall) {
       const pathVisited = new Set(visited);
       pathVisited.add(calleeName);
-      expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds);
+      const newCallStack = [
+        ...callStack,
+        { functionName: getFunctionSignature(calleeFunc) || calleeName, nodeId },
+      ];
+      expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds, newCallStack);
     }
   }
 }

@@ -26,6 +26,7 @@ export interface GraphEdge {
   line?: number;
   observation?: 'observed' | 'unobserved';
   handling?: 'handled' | 'unhandled' | 'n/a';
+  isRecursive?: boolean; // Whether this edge represents a recursive call
 }
 
 export interface AnalysisResult {

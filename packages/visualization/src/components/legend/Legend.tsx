@@ -102,6 +102,28 @@ export function Legend({theme}: {theme: Theme}) {
               call edge
             </span>
           </div>
+          <div
+            className="legend-edge-row"
+            style={{borderColor: t.border}}>
+            <svg width="25" height="12" style={{flexShrink: 0}}>
+              <line
+                x1="0"
+                y1="8"
+                x2="18"
+                y2="8"
+                stroke={t.edgeRecursiveColor}
+                strokeWidth="2"
+                strokeDasharray="3,3"
+              />
+              <polygon
+                points="17,4 24,8 17,12"
+                fill={t.edgeRecursiveColor}
+              />
+            </svg>
+            <span className="legend-edge-label" style={{color: t.textMuted}}>
+              recursive call
+            </span>
+          </div>
         </>
       )}
     </div>

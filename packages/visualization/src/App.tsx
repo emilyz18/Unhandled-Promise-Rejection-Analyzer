@@ -232,8 +232,11 @@ function toFlowNodes(
     outgoing.set(n.id, []);
   }
   for (const e of result.edges) {
-    incoming.get(e.target)!.push(e);
-    outgoing.get(e.source)!.push(e);
+    // Exclude recursive edges from layout calculation to maintain tree structure
+    if (!e.isRecursive) {
+      incoming.get(e.target)!.push(e);
+      outgoing.get(e.source)!.push(e);
+    }
   }
 
   // Root = node with no incoming edges (graph entrypoint).
@@ -496,6 +499,24 @@ function toFlowNodes(
     currentRootX += treeWidth + xUnit; // adjust gap between trees
   }
 
+  // Offset nodes with incoming recursive edges to avoid vertical alignment with parents
+  // Calculates the offset from the parent node and applies a minimum horizontal separation to prevent recursive and regular edges from overlapping
+  const minRecursiveOffset = 100; // Minimum horizontal distance between recursive parent and child
+  for (const edge of result.edges) {
+    if (edge.isRecursive) {
+      const childPos = positionById.get(edge.target);
+      const parentPos = positionById.get(edge.source);
+      if (childPos && parentPos) {
+        // Calculate the current x-distance between child and parent
+        const currentDistance = Math.abs(childPos.x - parentPos.x);
+        // If distance is too small, offset the child to the right to maintain minimum separation
+        if (currentDistance < minRecursiveOffset) {
+          childPos.x = parentPos.x + minRecursiveOffset;
+        }
+      }
+    }
+  }
+
   const flowNodes = result.nodes.map(n => {
     const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
     const meta = nodeMeta.get(n.id)!;
@@ -524,15 +545,18 @@ function toFlowNodes(
 
 function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
   return result.edges.map(e => {
+    const isRecursive = e.isRecursive || false;
+    const edgeColor = isRecursive ? t.edgeRecursiveColor : t.edgeColor;
 
     return {
       id: e.id,
       source: e.source,
       target: e.target,
-      markerEnd: {type: 'arrowclosed' as const, color: t.edgeColor, width: 22, height: 4220},
+      markerEnd: {type: 'arrowclosed' as const, color: edgeColor, width: 22, height: 20},
       style: {
-        stroke: t.edgeColor,
+        stroke: edgeColor,
         strokeWidth: 1.5,
+        strokeDasharray: isRecursive ? '5,5' : 'none',
       },
     };
   });
@@ -560,21 +584,34 @@ function AppInner() {
   );
 
   // Filter nodes and edges based on selected function
+  // Filter the existing analysis to show only nodes and edges related to that function, by first finding the root (least number of non-recursive edges)
   const getFilteredResults = useCallback((): AnalysisResult => {
     if (!result || !selectedFunctionName) {
       return result || {nodes: [], edges: []};
     }
 
-    // Find the function definition node (earliest occurrence by line number)
+    // Find the function definition node (the one with fewest incoming edges is the root, used to distinguish recursive calls)
     let definitionNodeId: string | null = null;
-    let earliestLine = Number.POSITIVE_INFINITY;
+    let minIncoming = Number.POSITIVE_INFINITY;
 
+    // First, build incoming edge counts (excluding recursive edges)
+    const incomingCount = new Map<string, number>();
+    for (const n of result.nodes) {
+      incomingCount.set(n.id, 0);
+    }
+    for (const e of result.edges) {
+      if (!e.isRecursive) {
+        incomingCount.set(e.target, (incomingCount.get(e.target) ?? 0) + 1);
+      }
+    }
+
+    // Find the matching node with fewest incoming edges (closest to root)
     for (const n of result.nodes) {
       // Use baseFunctionName with full signature (e.g., "fetchUser(id)")
       if (n.baseFunctionName === selectedFunctionName) {
-        const lineNum = n.callLine ?? 0;
-        if (lineNum < earliestLine) {
-          earliestLine = lineNum;
+        const incomingEdges = incomingCount.get(n.id) ?? 0;
+        if (incomingEdges < minIncoming) {
+          minIncoming = incomingEdges;
           definitionNodeId = n.id;
         }
       }

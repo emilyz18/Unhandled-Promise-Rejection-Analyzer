@@ -19,6 +19,7 @@ interface ThemeTokens {
   // graph
   gridColor: string;
   edgeColor: string;
+  edgeRecursiveColor: string;
   // node states (same in both modes — they need to pop)
   nodeNeutralBg: string;
   nodeNeutralBorder: string;
@@ -49,6 +50,7 @@ const light: ThemeTokens = {
   btnSecBorder: '#d1d5db',
   gridColor: '#f0f0f0',
   edgeColor: '#9ca3af',
+  edgeRecursiveColor: '#0066cc',
   nodeNeutralBg: '#f9fafb',
   nodeNeutralBorder: '#9ca3af',
   nodeNeutralText: '#111827',
@@ -78,6 +80,7 @@ const dark: ThemeTokens = {
   btnSecBorder: '#2e3039',
   gridColor: '#1e2028',
   edgeColor: '#4b5563',
+  edgeRecursiveColor: '#3b82f6',
   nodeNeutralBg: '#1e2028',
   nodeNeutralBorder: '#4b5563',
   nodeNeutralText: '#e5e7eb',
