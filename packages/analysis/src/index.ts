@@ -6,6 +6,7 @@ import {
   createGraphBuildContext,
   createRootNode,
   expandFunction,
+  propagateHandling,
 } from "./graph-builder.ts";
 import path from "node:path";
 import fs from "node:fs";
@@ -84,6 +85,9 @@ export function analyzeSource(
     );
     expandFunction(ctx, rootId, func, new Set([name]), rootId, []);
   }
+
+  // Post-process: reclassify "unhandled" nodes that are caught by an ancestor
+  propagateHandling(ctx.nodes, ctx.edges);
 
   return { nodes: ctx.nodes, edges: ctx.edges };
 }

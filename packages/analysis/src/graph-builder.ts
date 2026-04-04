@@ -266,6 +266,60 @@ function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
 }
 
+/**
+ * Post-processing pass: walk upward from each "unhandled" node.
+ * If any ancestor's incoming edge has handling="handled", the rejection
+ * is caught higher in the call chain → reclassify the node as "handled".
+ * Only rejections that bubble all the way to a root (entry point) with
+ * no handler remain "unhandled" — those are confirmed bugs.
+ */
+export function propagateHandling(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+): void {
+  // Build incoming-edge map (excluding recursive back-edges)
+  const incomingEdges = new Map<string, GraphEdge[]>();
+  for (const n of nodes) incomingEdges.set(n.id, []);
+  for (const e of edges) {
+    if (!e.isRecursive) {
+      incomingEdges.get(e.target)?.push(e);
+    }
+  }
+
+  for (const node of nodes) {
+    if (node.promiseState !== "unhandled") continue;
+    if (isCaughtByAncestor(node.id, incomingEdges)) {
+      node.promiseState = "handled";
+    }
+  }
+}
+
+function isCaughtByAncestor(
+  nodeId: string,
+  incomingEdges: Map<string, GraphEdge[]>,
+): boolean {
+  const visited = new Set<string>();
+  let current = nodeId;
+
+  while (true) {
+    if (visited.has(current)) return false; // cycle
+    visited.add(current);
+
+    const incoming = incomingEdges.get(current) ?? [];
+    if (incoming.length === 0) return false; // reached root — uncaught
+
+    // Use the first non-recursive incoming edge (primary parent)
+    const edge = incoming[0];
+
+    // If this call site is handled (try/catch or .catch), rejection is caught
+    if (edge.handling === "handled") return true;
+    // If the call is unobserved (bare call), rejection doesn't propagate — it's lost
+    if (edge.observation === "unobserved") return false;
+    // Observed but unhandled — rejection propagates to parent, keep walking
+    current = edge.source;
+  }
+}
+
 function getRejectionLabel(rejectionType: "throw" | "reject"): string {
   if (rejectionType === "throw") return "throw Error";
   return "reject(err)";

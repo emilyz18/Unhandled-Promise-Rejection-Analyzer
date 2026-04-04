@@ -604,6 +604,7 @@ function AppInner() {
   const [selectedFunctionName, setSelectedFunctionName] = useState<
     string | null
   >(null);
+  const [unobservedPanelOpen, setUnobservedPanelOpen] = useState(true);
   const pendingFitRef = useRef(false);
   const { fitView } = useReactFlow();
 
@@ -710,6 +711,16 @@ function AppInner() {
       edges: filteredEdges,
     };
   }, [result, selectedFunctionName]);
+
+  // List of unobserved promises for the detail panel
+  const unobservedList = useMemo(() => {
+    return filteredResult.nodes
+      .filter((n) => n.promiseState === "unobserved")
+      .map((n) => ({
+        functionName: n.functionName,
+        line: n.callLine,
+      }));
+  }, [filteredResult]);
 
   // Summary stats derived from the filtered result
   const stats = useMemo(() => {
@@ -1035,6 +1046,81 @@ function AppInner() {
                 </div>
               </Panel>
             )}
+          {result && unobservedList.length > 0 && (
+            <Panel position="bottom-left">
+              <div
+                style={{
+                  background: t.panelBg,
+                  border: `1px solid ${t.nodeUnobservedBorder}`,
+                  borderRadius: 6,
+                  fontFamily: FONT_MONO,
+                  fontSize: 11,
+                  maxWidth: 320,
+                  overflow: "hidden",
+                }}
+              >
+                <button
+                  onClick={() => setUnobservedPanelOpen((prev) => !prev)}
+                  style={{
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "6px 10px",
+                    background: t.nodeUnobservedBg,
+                    border: "none",
+                    borderBottom: unobservedPanelOpen
+                      ? `1px solid ${t.nodeUnobservedBorder}`
+                      : "none",
+                    color: t.nodeUnobservedText,
+                    fontFamily: FONT_MONO,
+                    fontSize: 11,
+                    cursor: "pointer",
+                    fontWeight: 600,
+                  }}
+                >
+                  <span>
+                    {unobservedList.length} unobserved promise
+                    {unobservedList.length !== 1 ? "s" : ""}
+                  </span>
+                  <span style={{ marginLeft: 8 }}>
+                    {unobservedPanelOpen ? "\u25B2" : "\u25BC"}
+                  </span>
+                </button>
+                {unobservedPanelOpen && (
+                  <div style={{ padding: "4px 0" }}>
+                    {unobservedList.map((item, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          padding: "3px 10px",
+                          color: t.text,
+                          borderBottom:
+                            i < unobservedList.length - 1
+                              ? `1px solid ${t.border}`
+                              : "none",
+                        }}
+                      >
+                        <span style={{ color: t.nodeUnobservedText }}>
+                          {item.functionName}
+                        </span>
+                        {item.line && (
+                          <span
+                            style={{
+                              color: t.textMuted,
+                              marginLeft: 8,
+                            }}
+                          >
+                            :{item.line}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Panel>
+          )}
         </ReactFlow>
 
         {!result && (
