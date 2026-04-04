@@ -53,12 +53,27 @@ export function createRootNode(
     stateAtCall?.pathConditions ?? [],
   );
 
-  const qualifiedDisplayName = getDisplayNameWithQualifier(displayName, '');
+  // For baseFunctionName, use the qualified name for methods or the signature for top-level functions
+  let baseFunctionName: string;
+  if (funcName.includes('.')) {
+    // It's a method - extract params from signature and add to qualified name
+    const signature = getFunctionSignature(func);
+    if (signature) {
+      const methodName = signature.split('(')[0];
+      const params = signature.substring(methodName.length); // e.g., "()" or "(id)"
+      baseFunctionName = `${funcName}${params}`;
+    } else {
+      baseFunctionName = `${funcName}()`;
+    }
+  } else {
+    // It's a top-level function - use signature or name
+    baseFunctionName = getFunctionSignature(func) || funcName;
+  }
 
   const node: GraphNode = {
     id: rootId,
-    functionName: qualifiedDisplayName,
-    baseFunctionName: getFunctionSignature(func) || funcName,
+    functionName: displayName,
+    baseFunctionName: baseFunctionName,
     filePath: ctx.fileName,
     callLine,
     promiseState: "neutral",

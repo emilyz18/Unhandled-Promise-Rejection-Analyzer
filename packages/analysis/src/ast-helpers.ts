@@ -109,9 +109,18 @@ export function getDirectCalls(container: Node): Node[] {
 
 /** Extract function signature with parameter names (e.g., "fetchUser(id)") */
 export function getFunctionSignature(funcNode: Node): string {
+  let name: string | undefined;
+  let params: any[] = [];
+
   if (Node.isFunctionDeclaration(funcNode)) {
-    const name = funcNode.getName();
-    const params = funcNode.getParameters();
+    name = funcNode.getName();
+    params = funcNode.getParameters();
+  } else if (Node.isMethodDeclaration(funcNode)) {
+    name = funcNode.getName();
+    params = funcNode.getParameters();
+  }
+
+  if (name) {
     const paramNames = params.map((p) => p.getName()).join(", ");
     return `${name}(${paramNames})`;
   }

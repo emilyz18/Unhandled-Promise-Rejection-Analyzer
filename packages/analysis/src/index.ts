@@ -88,7 +88,25 @@ export function analyzeSource(
   for (const [name, func] of funcMap) {
     if (entryPoints.has(name)) continue;
 
-    const displayName = getFunctionSignature(func) || name;
+    const signature = getFunctionSignature(func);
+    let displayName: string;
+    
+    // Reconstruct qualified name for methods
+    // name is like "BaseService.run", signature is like "run()"
+    if (name.includes('.')) {
+      // It's a method - preserve the qualified class.method format
+      if (signature) {
+        const methodName = signature.split('(')[0]; // Extract just the method name from signature
+        const params = signature.substring(methodName.length); // Extract the parameters part
+        displayName = `${name}${params}`; // Use qualified name with parameters
+      } else {
+        displayName = `${name}()`; // Fallback with empty params
+      }
+    } else {
+      // It's a top-level function - use signature or name with empty params
+      displayName = signature || `${name}()`;
+    }
+    
     const callLine = func.getStartLineNumber();
 
     const rootId = createRootNode(
