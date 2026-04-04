@@ -6,19 +6,19 @@
  * once, which is sound for promise-handling and guarantees termination.
  */
 
-import {SyntaxKind, Node} from 'ts-morph';
+import { SyntaxKind, Node } from "ts-morph";
 import type {
   SymbolicValue,
   SymbolicExecutionState,
   SymbolicExecutor,
-} from './types.ts';
+} from "./types.ts";
 import {
   symbolicVariable,
   symbolicLiteral,
   symbolicExpression,
   cloneSymbolicValue,
   cloneState,
-} from './symbolic-values.ts';
+} from "./symbolic-values.ts";
 
 /** Returns a formatted string <function name> at line <line number>: <condition> */
 export function formatPathCondition(func: string, line: number, condition: string): string {
@@ -27,7 +27,7 @@ export function formatPathCondition(func: string, line: number, condition: strin
 
 /** Run symbolic execution on a function declaration. */
 export function symbolicExecution(func: Node): SymbolicExecutor {
-  const executor: SymbolicExecutor = {states: []};
+  const executor: SymbolicExecutor = { states: [] };
   if (!Node.isFunctionDeclaration(func)) return executor;
 
   const initialState: SymbolicExecutionState = {
@@ -104,7 +104,7 @@ function processStatements(
 
     if (
       Node.isBinaryExpression(expr) &&
-      expr.getOperatorToken().getText() === '='
+      expr.getOperatorToken().getText() === "="
     ) {
       const left = expr.getLeft();
       if (Node.isIdentifier(left)) {
@@ -162,7 +162,7 @@ function processStatements(
       if (variableDecl) {
         catchState.variables.set(
           variableDecl.getName(),
-          symbolicVariable('error'),
+          symbolicVariable("error"),
         );
       }
       processStatements(catchClause.getBlock(), catchState, executor);
@@ -183,7 +183,7 @@ function processStatements(
     if (initializer && Node.isVariableDeclarationList(initializer)) {
       bindVariableDeclarations(initializer.getDeclarations(), clonedState);
     }
-    const condText = container.getCondition()?.getText() ?? '...';
+    const condText = container.getCondition()?.getText() ?? "...";
     processLoopBody(
       clonedState,
       `loop(for: ${condText})`,
@@ -236,7 +236,7 @@ function processStatements(
       bindVariableDeclarations(initializer.getDeclarations(), clonedState);
     }
     const exprText = container.getExpression().getText();
-    const kind = container.isAwaited() ? 'for-await-of' : 'for-of';
+    const kind = container.isAwaited() ? "for-await-of" : "for-of";
     processLoopBody(
       clonedState,
       `loop(${kind}: ${exprText})`,
@@ -312,7 +312,9 @@ function evaluateExpression(
       break;
     case SyntaxKind.CallExpression:
       if (Node.isCallExpression(expr)) {
-        const args = expr.getArguments().map(a => evaluateExpression(a, state));
+        const args = expr
+          .getArguments()
+          .map((a) => evaluateExpression(a, state));
         return symbolicExpression(expr.getExpression().getText(), args);
       }
       break;
@@ -327,7 +329,7 @@ function evaluateExpression(
     case SyntaxKind.ArrowFunction:
       if (Node.isArrowFunction(expr)) {
         const inner = evaluateExpression(expr.getBody(), state);
-        return symbolicExpression('anonymous ()', [inner]);
+        return symbolicExpression("anonymous ()", [inner]);
       }
       break;
   }
@@ -338,7 +340,7 @@ function evaluateExpression(
 // Helpers
 
 function bindVariableDeclarations(
-  decls: {getName(): string; getInitializer(): Node | undefined}[],
+  decls: { getName(): string; getInitializer(): Node | undefined }[],
   state: SymbolicExecutionState,
 ): void {
   for (const decl of decls) {
@@ -364,7 +366,7 @@ function processLoopBody(
 }
 
 function evaluateObjectLiteral(
-  expr: Node & {getProperties(): Node[]},
+  expr: Node & { getProperties(): Node[] },
   state: SymbolicExecutionState,
 ): SymbolicValue {
   const props: Record<string, SymbolicValue> = {};
@@ -380,30 +382,30 @@ function evaluateObjectLiteral(
       props[key] = state.variables.get(key) ?? symbolicVariable(key);
     }
   }
-  return {kind: 'object', value: props};
+  return { kind: "object", value: props };
 }
 
 function evaluateArrayLiteral(
-  expr: Node & {getElements(): Node[]},
+  expr: Node & { getElements(): Node[] },
   state: SymbolicExecutionState,
 ): SymbolicValue {
   const items = expr
     .getElements()
-    .map(el =>
+    .map((el) =>
       Node.isExpression(el)
         ? evaluateExpression(el, state)
         : symbolicLiteral(undefined),
     );
-  return {kind: 'array', value: items};
+  return { kind: "array", value: items };
 }
 
 function evaluatePropertyAccess(
-  expr: Node & {getExpression(): Node; getName(): string},
+  expr: Node & { getExpression(): Node; getName(): string },
   state: SymbolicExecutionState,
 ): SymbolicValue {
   const obj = evaluateExpression(expr.getExpression(), state);
   const prop = expr.getName();
-  if (obj.kind === 'object' && prop in obj.value) {
+  if (obj.kind === "object" && prop in obj.value) {
     return cloneSymbolicValue(obj.value[prop]);
   }
   return symbolicVariable(expr.getText());
@@ -423,18 +425,18 @@ function evaluateElementAccess(
   const index = evaluateExpression(indexExpr, state);
 
   if (
-    obj.kind === 'array' &&
-    index.kind === 'literal' &&
-    typeof index.value === 'number'
+    obj.kind === "array" &&
+    index.kind === "literal" &&
+    typeof index.value === "number"
   ) {
     const item = obj.value[index.value];
     return item ? cloneSymbolicValue(item) : symbolicVariable(expr.getText());
   }
 
   if (
-    obj.kind === 'object' &&
-    index.kind === 'literal' &&
-    typeof index.value === 'string'
+    obj.kind === "object" &&
+    index.kind === "literal" &&
+    typeof index.value === "string"
   ) {
     const item = obj.value[index.value];
     return item ? cloneSymbolicValue(item) : symbolicVariable(expr.getText());

@@ -1,7 +1,7 @@
-import {useMemo} from 'react';
-import type {AnalysisResult} from '../../../../types.ts';
-import {type Theme, tokens} from '../../theme.ts';
-import './FunctionSelector.css';
+import { useMemo } from "react";
+import type { AnalysisResult } from "../../../../types.ts";
+import { type Theme, tokens } from "../../theme.ts";
+import "./FunctionSelector.css";
 
 interface FunctionSelectorProps {
   result: AnalysisResult | null;
@@ -27,7 +27,7 @@ export function FunctionSelector({
 
     for (const n of result.nodes) {
       // Skip outcome nodes
-      if (n.id.startsWith('outcome_')) continue;
+      if (n.id.startsWith("outcome_")) continue;
 
       // Use baseFunctionName with full signature (e.g., "fetchUser(id)")
       if (n.baseFunctionName && !functionMap.has(n.baseFunctionName)) {
@@ -37,7 +37,7 @@ export function FunctionSelector({
 
     // Convert to array and sort by first appearance
     return Array.from(functionMap.entries())
-      .map(([name, lineNum]) => ({name, lineNum}))
+      .map(([name, lineNum]) => ({ name, lineNum }))
       .sort((a, b) => a.lineNum - b.lineNum);
   }, [result]);
 
@@ -46,22 +46,30 @@ export function FunctionSelector({
   }
 
   return (
-    <div className="function-selector" style={{background: t.panelBg, borderColor: t.border}}>
-      <label htmlFor="function-dropdown" className="function-selector-label" style={{color: t.textMuted}}>
+    <div
+      className="function-selector"
+      style={{ background: t.panelBg, borderColor: t.border }}
+    >
+      <label
+        htmlFor="function-dropdown"
+        className="function-selector-label"
+        style={{ color: t.textMuted }}
+      >
         Function:
       </label>
       <select
         id="function-dropdown"
         className="function-selector-dropdown"
-        value={selectedFunctionName ?? ''}
-        onChange={e => onSelectFunction(e.target.value || null)}
+        value={selectedFunctionName ?? ""}
+        onChange={(e) => onSelectFunction(e.target.value || null)}
         style={{
           background: t.editorBg,
           color: t.text,
           borderColor: t.border,
-        }}>
+        }}
+      >
         <option value="">All Functions</option>
-        {functions.map(fn => (
+        {functions.map((fn) => (
           <option key={fn.name} value={fn.name}>
             {fn.name}
           </option>

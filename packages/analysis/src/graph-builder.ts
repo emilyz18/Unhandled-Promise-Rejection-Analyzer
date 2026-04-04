@@ -1,6 +1,6 @@
-import {Node} from 'ts-morph';
-import type {GraphNode, GraphEdge} from '../../types.ts';
-import type {RejectionPath} from './rejection.ts';
+import { Node } from "ts-morph";
+import type { GraphNode, GraphEdge } from "../../types.ts";
+import type { RejectionPath } from "./rejection.ts";
 import {
   getPromiseChainInfo,
   isInsideTryBlock,
@@ -8,8 +8,8 @@ import {
   getDirectCalls,
   getFunctionSignature,
   filterControlFlowConditions,
-} from './ast-helpers.ts';
-import {symbolicExecution} from './symbolic-execution.ts';
+} from "./ast-helpers.ts";
+import { symbolicExecution } from "./symbolic-execution.ts";
 
 /** Shared state for building the call graph. */
 export interface GraphBuildContext {
@@ -48,7 +48,7 @@ export function createRootNode(
   const rootId = nextId(ctx);
 
   const executor = symbolicExecution(func);
-  const stateAtCall = executor.states.find(s => s.line === callLine);
+  const stateAtCall = executor.states.find((s) => s.line === callLine);
   const pathConds = filterControlFlowConditions(
     stateAtCall?.pathConditions ?? [],
   );
@@ -59,7 +59,7 @@ export function createRootNode(
     baseFunctionName: getFunctionSignature(func) || funcName,
     filePath: ctx.fileName,
     callLine,
-    promiseState: 'synchronous',
+    promiseState: "neutral",
     pathConditions: pathConds,
   };
   if (isEntryPoint) {
@@ -70,14 +70,7 @@ export function createRootNode(
   const rejectionPaths = ctx.rejectionInfoByFunc.get(funcName);
   if (rejectionPaths && rejectionPaths.length > 0) {
     for (const rejectionPath of rejectionPaths) {
-      createRejectionNode(
-        ctx,
-        rootId,
-        rootId,
-        funcName,
-        rejectionPath,
-        [],
-      );
+      createRejectionNode(ctx, rootId, rootId, funcName, rejectionPath, []);
     }
   }
 
@@ -99,9 +92,11 @@ export function expandFunction(
 
   // Initialize call stack with the root function on first call
   if (callStack.length === 0) {
-    const parentNode = ctx.nodes.find(n => n.id === parentId);
+    const parentNode = ctx.nodes.find((n) => n.id === parentId);
     if (parentNode) {
-      callStack = [{ functionName: parentNode.baseFunctionName, nodeId: parentId }];
+      callStack = [
+        { functionName: parentNode.baseFunctionName, nodeId: parentId },
+      ];
     }
   }
 
@@ -116,10 +111,10 @@ export function expandFunction(
     const line = call.getStartLineNumber();
     const args = call
       .getArguments()
-      .map(a => a.getText())
-      .join(', ');
+      .map((a) => a.getText())
+      .join(", ");
 
-    const stateAtCall = executor.states.find(s => s.line === line);
+    const stateAtCall = executor.states.find((s) => s.line === line);
     const pathConds = filterControlFlowConditions([
       ...parentPathConditions,
       ...(stateAtCall?.pathConditions ?? []),
@@ -128,19 +123,23 @@ export function expandFunction(
     // Determine promise status for this call site
     const callParent = call.getParent();
     const isAwaited = callParent && Node.isAwaitExpression(callParent);
+    const isVoided = callParent && Node.isVoidExpression(callParent);
     const chain = getPromiseChainInfo(call);
-    const isObserved = !!isAwaited || chain.isChained;
+    const isObserved = !!isAwaited || !!isVoided || chain.isChained;
     const isPromise = returnsPromise(calleeFunc);
 
-    let promiseState: GraphNode['promiseState'];
+    let promiseState: GraphNode["promiseState"];
     if (!isPromise) {
-      promiseState = 'synchronous';
+      promiseState = "neutral";
+    } else if (isVoided) {
+      // void somePromise() is intentional fire-and-forget — not a bug
+      promiseState = "neutral";
     } else if (!isObserved) {
-      promiseState = 'unobserved';
+      promiseState = "unobserved";
     } else if (isAwaited) {
-      promiseState = isInsideTryBlock(callParent) ? 'handled' : 'unhandled';
+      promiseState = isInsideTryBlock(callParent) ? "handled" : "unhandled";
     } else {
-      promiseState = chain.hasErrorHandler ? 'handled' : 'unhandled';
+      promiseState = chain.hasErrorHandler ? "handled" : "unhandled";
     }
 
     ctx.nodes.push({
@@ -157,11 +156,21 @@ export function expandFunction(
     const isRecursiveCall = visited.has(calleeName);
 
     // Normal parent -> child edge (solid)
+    const edgeMeta = computeEdgeMetadata(
+      isPromise,
+      isAwaited,
+      isVoided,
+      isObserved,
+      chain,
+      promiseState,
+    );
     ctx.edges.push({
       id: `e_${parentId}_${nodeId}`,
       source: parentId,
       target: nodeId,
+      line,
       isRecursive: false,
+      ...edgeMeta,
     });
 
     // If recursive, add a back-edge from child to the closest parent node in the call stack (blue dotted)
@@ -175,12 +184,13 @@ export function expandFunction(
           break;
         }
       }
-      
+
       if (recursiveTargetId) {
         ctx.edges.push({
           id: `e_${nodeId}_${recursiveTargetId}_recursive`,
           source: nodeId,
           target: recursiveTargetId,
+          label: "recursive",
           isRecursive: true,
         });
       }
@@ -207,20 +217,121 @@ export function expandFunction(
       pathVisited.add(calleeName);
       const newCallStack = [
         ...callStack,
-        { functionName: getFunctionSignature(calleeFunc) || calleeName, nodeId },
+        {
+          functionName: getFunctionSignature(calleeFunc) || calleeName,
+          nodeId,
+        },
       ];
-      expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds, newCallStack);
+      expandFunction(
+        ctx,
+        nodeId,
+        calleeFunc,
+        pathVisited,
+        rootId,
+        pathConds,
+        newCallStack,
+      );
     }
   }
+}
+
+/** Derive edge label, observation, and handling from the call-site analysis. */
+function computeEdgeMetadata(
+  isPromise: boolean,
+  isAwaited: boolean | Node | null | undefined,
+  isVoided: boolean | Node | null | undefined,
+  isObserved: boolean,
+  chain: { isChained: boolean; hasErrorHandler: boolean },
+  promiseState: GraphNode["promiseState"],
+): {
+  label?: string;
+  observation?: GraphEdge["observation"];
+  handling?: GraphEdge["handling"];
+} {
+  if (!isPromise) {
+    return { observation: "observed", handling: "n/a" };
+  }
+  if (isVoided) {
+    return { label: "void", observation: "observed", handling: "n/a" };
+  }
+  if (!isObserved) {
+    return { label: "bare call", observation: "unobserved", handling: "n/a" };
+  }
+  if (isAwaited) {
+    const handling = promiseState === "handled" ? "handled" : "unhandled";
+    return { label: "await", observation: "observed", handling };
+  }
+  if (chain.hasErrorHandler) {
+    return {
+      label: ".then/.catch",
+      observation: "observed",
+      handling: "handled",
+    };
+  }
+  return { label: ".then", observation: "observed", handling: "unhandled" };
 }
 
 function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
 }
 
-function getRejectionLabel(rejectionType: 'throw' | 'reject'): string {
-  if (rejectionType === 'throw') return 'throw Error';
-  return 'reject(err)';
+/**
+ * Post-processing pass: walk upward from each "unhandled" node.
+ * If any ancestor's incoming edge has handling="handled", the rejection
+ * is caught higher in the call chain → reclassify the node as "handled".
+ * Only rejections that bubble all the way to a root (entry point) with
+ * no handler remain "unhandled" — those are confirmed bugs.
+ */
+export function propagateHandling(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+): void {
+  // Build incoming-edge map (excluding recursive back-edges)
+  const incomingEdges = new Map<string, GraphEdge[]>();
+  for (const n of nodes) incomingEdges.set(n.id, []);
+  for (const e of edges) {
+    if (!e.isRecursive) {
+      incomingEdges.get(e.target)?.push(e);
+    }
+  }
+
+  for (const node of nodes) {
+    if (node.promiseState !== "unhandled") continue;
+    if (isCaughtByAncestor(node.id, incomingEdges)) {
+      node.promiseState = "handled";
+    }
+  }
+}
+
+function isCaughtByAncestor(
+  nodeId: string,
+  incomingEdges: Map<string, GraphEdge[]>,
+): boolean {
+  const visited = new Set<string>();
+  let current = nodeId;
+
+  while (true) {
+    if (visited.has(current)) return false; // cycle
+    visited.add(current);
+
+    const incoming = incomingEdges.get(current) ?? [];
+    if (incoming.length === 0) return false; // reached root — uncaught
+
+    // Use the first non-recursive incoming edge (primary parent)
+    const edge = incoming[0];
+
+    // If this call site is handled (try/catch or .catch), rejection is caught
+    if (edge.handling === "handled") return true;
+    // If the call is unobserved (bare call), rejection doesn't propagate — it's lost
+    if (edge.observation === "unobserved") return false;
+    // Observed but unhandled — rejection propagates to parent, keep walking
+    current = edge.source;
+  }
+}
+
+function getRejectionLabel(rejectionType: "throw" | "reject"): string {
+  if (rejectionType === "throw") return "throw Error";
+  return "reject(err)";
 }
 
 /** Create a rejection outcome node for a function call. Each rejection point gets its own node. */
@@ -247,13 +358,15 @@ function createRejectionNode(
     baseFunctionName: `${funcName}_rejection`,
     filePath: ctx.fileName,
     callLine: rejectionPath.rejectionLine,
-    promiseState: 'rejected',
+    promiseState: "rejected",
     pathConditions: pathConds,
+    isRejection: true,
   });
 
   ctx.edges.push({
     id: `e_${sourceNodeId}_${rejectionNodeId}`,
     source: sourceNodeId,
     target: rejectionNodeId,
+    label: rejectionPath.rejectionType === "throw" ? "may throw" : "may reject",
   });
 }

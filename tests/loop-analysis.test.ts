@@ -1,9 +1,9 @@
-import {describe, it, expect} from 'vitest';
-import {analyzeSource} from '../packages/analysis/src/index.ts';
-import {findNode} from './helpers.ts';
+import { describe, it, expect } from "vitest";
+import { analyzeSource } from "../packages/analysis/src/index.ts";
+import { findNode } from "./helpers.ts";
 
-describe('loop analysis', () => {
-  it('tracks path condition for a for loop', () => {
+describe("loop analysis", () => {
+  it("tracks path condition for a for loop", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -14,7 +14,7 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
     expect(node?.pathConditions.some(pc => pc.includes('loop(for:'))).toBe(
@@ -22,7 +22,7 @@ describe('loop analysis', () => {
     );
   });
 
-  it('tracks path condition for a while loop', () => {
+  it("tracks path condition for a while loop", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -34,7 +34,7 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
     expect(node?.pathConditions.some(pc => pc.includes('loop(while:'))).toBe(
@@ -42,7 +42,7 @@ describe('loop analysis', () => {
     );
   });
 
-  it('tracks path condition for a do-while loop', () => {
+  it("tracks path condition for a do-while loop", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -53,15 +53,15 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
-    expect(node?.promiseState).toBe('unhandled');
+    expect(node?.promiseState).toBe("unhandled");
     expect(
       node?.pathConditions.some(pc => pc.includes('loop(do-while:')),
     ).toBe(true);
   });
 
-  it('tracks path condition for a for-of loop', () => {
+  it("tracks path condition for a for-of loop", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -73,14 +73,14 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
     expect(node?.pathConditions.some(pc => pc.includes('loop(for-of:'))).toBe(
       true,
     );
   });
 
-  it('tracks path condition for a for-in loop', () => {
+  it("tracks path condition for a for-in loop", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -92,14 +92,14 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
     expect(node?.pathConditions.some(pc => pc.includes('loop(for-in:'))).toBe(
       true,
     );
   });
 
-  it('tracks path condition for a for-await-of loop', () => {
+  it("tracks path condition for a for-await-of loop", () => {
     const code = `
       async function process(item: any) { return item; }
       async function main() {
@@ -111,14 +111,14 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'process');
+    const node = findNode(result, "process");
     expect(node).toBeDefined();
     expect(
       node?.pathConditions.some(pc => pc.includes('loop(for-await-of:')),
     ).toBe(true);
   });
 
-  it('terminates on infinite loop (while true)', () => {
+  it("terminates on infinite loop (while true)", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -129,7 +129,7 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
     expect(node?.pathConditions.some(pc => pc.includes('loop(while: true)'))).toBe(
@@ -137,7 +137,7 @@ describe('loop analysis', () => {
     );
   });
 
-  it('accumulates path conditions for nested loops', () => {
+  it("accumulates path conditions for nested loops", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -150,13 +150,13 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
     const loopConds = node?.pathConditions.filter(pc => pc.includes('loop('));
     expect(loopConds?.length).toBe(2);
   });
 
-  it('marks await in loop inside try/catch as handled', () => {
+  it("marks await in loop inside try/catch as handled", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -169,7 +169,7 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('handled');
     expect(node?.pathConditions.some(pc => pc.includes('loop(for-of:'))).toBe(
@@ -177,7 +177,7 @@ describe('loop analysis', () => {
     );
   });
 
-  it('marks bare call in loop as unobserved', () => {
+  it("marks bare call in loop as unobserved", () => {
     const code = `
       async function fetchData() { return 1; }
       function main() {
@@ -188,8 +188,8 @@ describe('loop analysis', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
+    const node = findNode(result, "fetchData");
     expect(node).toBeDefined();
-    expect(node?.promiseState).toBe('unobserved');
+    expect(node?.promiseState).toBe("unobserved");
   });
 });

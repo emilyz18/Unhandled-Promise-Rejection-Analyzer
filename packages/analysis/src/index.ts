@@ -1,20 +1,21 @@
-import {Project, Node} from 'ts-morph';
-import type {AnalysisResult} from '../../types.ts';
-import {getFunctionSignature} from './ast-helpers.ts';
-import {detectRejectionInfo} from './rejection.ts';
+import { Project, Node } from "ts-morph";
+import type { AnalysisResult } from "../../types.ts";
+import { getFunctionSignature } from "./ast-helpers.ts";
+import { detectRejectionInfo } from "./rejection.ts";
 import {
   createGraphBuildContext,
   createRootNode,
   expandFunction,
-} from './graph-builder.ts';
-import path from 'node:path';
-import fs from 'node:fs';
+  propagateHandling,
+} from "./graph-builder.ts";
+import path from "node:path";
+import fs from "node:fs";
 
 export function analyzeSource(
   code: string,
-  fileName: string = 'input.ts',
+  fileName: string = "input.ts",
 ): AnalysisResult {
-  const project = new Project({useInMemoryFileSystem: true});
+  const project = new Project({ useInMemoryFileSystem: true });
   const sourceFile = project.createSourceFile(fileName, code);
 
   // Collect all function declarations by name
@@ -51,8 +52,8 @@ export function analyzeSource(
 
     const args = expr
       .getArguments()
-      .map(a => a.getText())
-      .join(', ');
+      .map((a) => a.getText())
+      .join(", ");
     const displayName = args ? `${calleeName}(${args})` : `${calleeName}()`;
     const callLine = expr.getStartLineNumber();
 
@@ -85,11 +86,14 @@ export function analyzeSource(
     expandFunction(ctx, rootId, func, new Set([name]), rootId, []);
   }
 
-  return {nodes: ctx.nodes, edges: ctx.edges};
+  // Post-process: reclassify "unhandled" nodes that are caught by an ancestor
+  propagateHandling(ctx.nodes, ctx.edges);
+
+  return { nodes: ctx.nodes, edges: ctx.edges };
 }
 
 export function analyzeFile(filePath: string): AnalysisResult {
-  const code = fs.readFileSync(filePath, 'utf-8');
+  const code = fs.readFileSync(filePath, "utf-8");
   return analyzeSource(code, path.basename(filePath));
 }
 
@@ -98,12 +102,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const inputPath = process.argv[2]
     ? path.resolve(
         import.meta.dirname,
-        '..',
-        'src',
-        'fixtures',
+        "..",
+        "src",
+        "fixtures",
         process.argv[2],
       )
-    : path.resolve(import.meta.dirname, '..', 'src', 'fixtures', 'example.ts');
+    : path.resolve(import.meta.dirname, "..", "src", "fixtures", "example.ts");
   const result = analyzeFile(path.resolve(inputPath));
   console.log(JSON.stringify(result, null, 2));
 }

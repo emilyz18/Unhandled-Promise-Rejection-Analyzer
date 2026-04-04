@@ -1,4 +1,4 @@
-import {useState, useCallback, useRef, useEffect} from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import {
   ReactFlow,
   Background,
@@ -8,16 +8,16 @@ import {
   ReactFlowProvider,
   type Node,
   type Edge,
-} from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
-import CodeMirror from '@uiw/react-codemirror';
-import {javascript} from '@codemirror/lang-javascript';
-import type {AnalysisResult, GraphEdge, GraphNode} from '../../types.ts';
-import {Legend} from './components/legend/Legend.tsx';
-import {FunctionSelector} from './components/function-selector/FunctionSelector.tsx';
-import {layoutGraph} from './layoutGraph.ts';
-import {type Theme, tokens} from './theme.ts';
-import './App.css';
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import CodeMirror from "@uiw/react-codemirror";
+import { javascript } from "@codemirror/lang-javascript";
+import type { AnalysisResult, GraphNode } from "../../types.ts";
+import { Legend } from "./components/legend/Legend.tsx";
+import { FunctionSelector } from "./components/function-selector/FunctionSelector.tsx";
+import { layoutGraph } from "./layoutGraph.ts";
+import { type Theme, tokens } from "./theme.ts";
+import "./App.css";
 
 // ── Default example code ─────────────────────────────────────────────────────
 
@@ -157,11 +157,11 @@ const GRID_GAP = 20;
 const RESIZE_HANDLE_WIDTH = 5;
 const NODE_LABEL_PADDING = 4;
 const NODE_LABEL_MIN_WIDTH = 18;
-const FONT_MONO = 'monospace';
-const tsExtensions = [javascript({typescript: true, jsx: true})];
+const FONT_MONO = "monospace";
+const tsExtensions = [javascript({ typescript: true, jsx: true })];
 
 // Root anchor for tree layout (passed to toFlowNodes)
-const rootAnchor = {x: 560, y: -160};
+const rootAnchor = { x: 560, y: -160 };
 
 // ── Theme toggle button ──────────────────────────────────────────────────────
 
@@ -177,14 +177,15 @@ function ThemeToggle({
   return (
     <button
       onClick={onToggle}
-      title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+      title={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
       className="btn-secondary"
       style={{
         fontSize: 15,
         borderColor: t.btnSecBorder,
         color: t.textMuted,
-      }}>
-      {theme === 'light' ? '\u263E' : '\u2600'}
+      }}
+    >
+      {theme === "light" ? "\u263E" : "\u2600"}
     </button>
   );
 }
@@ -194,17 +195,24 @@ function ThemeToggle({
 function toFlowNodes(
   result: AnalysisResult,
   t: typeof tokens.light,
-  rootAnchorTopLeft: {x: number; y: number},
+  rootAnchorTopLeft: { x: number; y: number },
+  nodesWithHiddenRejections?: Set<string>,
+  rejectionParentIds?: Set<string>,
 ): Node[] {
-  type XY = {x: number; y: number};
+  type XY = { x: number; y: number };
   type EdgeT = (typeof result.edges)[number];
 
-  const stateStyles = {
-    neutral: {
-      background: t.nodeNeutralBg,
-      border: t.nodeNeutralBorder,
-      color: t.nodeNeutralText,
-    },
+  const neutralStyle = {
+    background: t.nodeNeutralBg,
+    border: t.nodeNeutralBorder,
+    color: t.nodeNeutralText,
+  };
+  const stateStyles: Record<
+    GraphNode["promiseState"],
+    { background: string; border: string; color: string }
+  > = {
+    neutral: neutralStyle,
+    handled: neutralStyle,
     unhandled: {
       background: t.nodeUnhandledBg,
       border: t.nodeUnhandledBorder,
@@ -220,9 +228,9 @@ function toFlowNodes(
       border: t.nodeRejectedBorder,
       color: t.nodeRejectedText,
     },
-  } as Record<string, {background: string; border: string; color: string}>;
+  };
 
-  const nodeById = new Map(result.nodes.map(n => [n.id, n]));
+  const nodeById = new Map(result.nodes.map((n) => [n.id, n]));
 
   // Collect the incoming and outgoing edges for each node.
   const incoming = new Map<string, EdgeT[]>();
@@ -240,27 +248,35 @@ function toFlowNodes(
   }
 
   // Root = node with no incoming edges (graph entrypoint).
-  const roots = result.nodes.filter(n => (incoming.get(n.id)?.length ?? 0) === 0);
+  const roots = result.nodes.filter(
+    (n) => (incoming.get(n.id)?.length ?? 0) === 0,
+  );
 
   // Precompute labels and an estimated width for each node so we can lay out centers.
-  const nodeMeta = new Map<
-    string,
-    {lines: string[]; widthCh: number}
-  >();
+  const nodeMeta = new Map<string, { lines: string[]; widthCh: number }>();
 
   for (const n of result.nodes) {
     const lines: string[] = [n.functionName];
+
     if (n.callLine) lines.push(`Line: ${n.callLine}`);
     if (n.ifCondition) lines.push(n.ifCondition);
-    if (n.pathConditions.length)
-      lines.push(`Path conditions: ${n.pathConditions.join(', ')}`);
 
-    const maxLineChars = Math.max(...lines.map(l => l.length));
+    if (n.pathConditions.length) {
+      lines.push(`Path conditions: ${n.pathConditions.join(', ')}`);
+    }
+      
+    if (nodesWithHiddenRejections?.has(n.id)) {
+      lines.push("\u26A0 may reject (click to show)");
+    } else if (rejectionParentIds?.has(n.id)) {
+      lines.push("\u26A0 click to hide rejections");
+    }
+
+    const maxLineChars = Math.max(...lines.map((l) => l.length));
     const widthCh = Math.max(
       maxLineChars + NODE_LABEL_PADDING,
       NODE_LABEL_MIN_WIDTH,
     );
-    nodeMeta.set(n.id, {lines, widthCh});
+    nodeMeta.set(n.id, { lines, widthCh });
   }
 
   const yStep = 160;
@@ -271,13 +287,13 @@ function toFlowNodes(
   // Depth by shortest path from root(s) (for consistent vertical tiers).
   // When viewing all functions, start from all root nodes (nodes with no incoming edges).
   const depth = new Map<string, number>();
-  
+
   // Initialize BFS queue with all roots
-  const q: string[] = roots.map(r => r.id);
+  const q: string[] = roots.map((r) => r.id);
   for (const rootNodeId of q) {
     depth.set(rootNodeId, 0);
   }
-  
+
   // BFS from all roots
   let qIdx = 0;
   while (qIdx < q.length) {
@@ -293,7 +309,7 @@ function toFlowNodes(
       }
     }
   }
-  
+
   // Assign depth to any unreached nodes (shouldn't happen, but be safe)
   if (depth.size < result.nodes.length) {
     let maxDepth = Math.max(...Array.from(depth.values()), 0);
@@ -306,7 +322,7 @@ function toFlowNodes(
 
   // Choose a primary parent per node so the graph behaves like a rooted tree for x layout.
   const primaryParent = new Map<string, string | null>();
-  
+
   // Mark all roots as having no parent
   for (const root of roots) {
     primaryParent.set(root.id, null);
@@ -316,12 +332,12 @@ function toFlowNodes(
   for (const n of result.nodes) primaryChildren.set(n.id, []);
 
   for (const n of result.nodes) {
-    if (roots.some(r => r.id === n.id)) continue; // Skip root nodes
+    if (roots.some((r) => r.id === n.id)) continue; // Skip root nodes
     const incEdges = incoming.get(n.id) ?? [];
     if (!incEdges.length) continue;
 
     const primary = incEdges
-      .map(e => e.source)
+      .map((e) => e.source)
       .sort((a, b) => {
         const na = nodeById.get(a)!;
         const nb = nodeById.get(b)!;
@@ -334,7 +350,10 @@ function toFlowNodes(
 
   // Order primary children deterministically.
   for (const [u, children] of primaryChildren.entries()) {
-    children.sort((a, b) => (nodeById.get(a)!.callLine ?? 0) - (nodeById.get(b)!.callLine ?? 0));
+    children.sort(
+      (a, b) =>
+        (nodeById.get(a)!.callLine ?? 0) - (nodeById.get(b)!.callLine ?? 0),
+    );
     primaryChildren.set(u, children);
   }
 
@@ -357,7 +376,7 @@ function toFlowNodes(
 
   // Layout in terms of React Flow top-left coordinates.
   const xById = new Map<string, number>();
-  
+
   // For each root, layout its tree starting at x=0 to calculate actual widths needed
   // Then shift trees horizontally to avoid overlap
   for (const root of roots) {
@@ -377,8 +396,7 @@ function toFlowNodes(
     let running = 0;
     for (const c of children) {
       const w = leafCount(c);
-      const childCenter =
-        parentX + (running + w / 2 - total / 2) * xUnit;
+      const childCenter = parentX + (running + w / 2 - total / 2) * xUnit;
       running += w;
       xById.set(c, childCenter);
       layoutX(c);
@@ -395,8 +413,10 @@ function toFlowNodes(
     const inc = incoming.get(n.id) ?? [];
     if (inc.length <= 1) continue;
 
-    const parents = [...new Set(inc.map(e => e.source))];
-    const parentXs = parents.filter(p => xById.has(p)).map(p => xById.get(p)!);
+    const parents = [...new Set(inc.map((e) => e.source))];
+    const parentXs = parents
+      .filter((p) => xById.has(p))
+      .map((p) => xById.get(p)!);
     if (!parentXs.length) continue;
 
     const avg = parentXs.reduce((a, b) => a + b, 0) / parentXs.length;
@@ -435,7 +455,7 @@ function toFlowNodes(
   const nodesByDepthAndTree = new Map<string, string[]>();
   for (const n of result.nodes) {
     const d = depth.get(n.id) ?? 999;
-    const tree = nodeToRoot.get(n.id) ?? 'unknown';
+    const tree = nodeToRoot.get(n.id) ?? "unknown";
     const key = `${d}:${tree}`;
     const arr = nodesByDepthAndTree.get(key) ?? [];
     arr.push(n.id);
@@ -444,11 +464,11 @@ function toFlowNodes(
 
   for (const [_key, ids] of nodesByDepthAndTree.entries()) {
     const tier = ids
-      .map(id => {
+      .map((id) => {
         const pos = positionById.get(id);
         const meta = nodeMeta.get(id)!;
         const widthPx = meta.widthCh * charPx;
-        return {id, pos: pos!, widthPx};
+        return { id, pos: pos!, widthPx };
       })
       // Sort by current X so we can sweep and push to the right.
       .sort((a, b) => a.pos.x - b.pos.x);
@@ -468,9 +488,10 @@ function toFlowNodes(
   }
 
   // Calculate actual width each tree occupies
-  const treeWidths = new Map<string, {minX: number; maxX: number}>();
+  const treeWidths = new Map<string, { minX: number; maxX: number }>();
   for (const root of roots) {
-    let minX = Infinity, maxX = -Infinity;
+    let minX = Infinity,
+      maxX = -Infinity;
     for (const [nodeId, pos] of positionById.entries()) {
       if (nodeToRoot.get(nodeId) === root.id) {
         const meta = nodeMeta.get(nodeId)!;
@@ -479,7 +500,10 @@ function toFlowNodes(
         maxX = Math.max(maxX, pos.x + widthPx);
       }
     }
-    treeWidths.set(root.id, {minX: minX === Infinity ? 0 : minX, maxX: maxX === -Infinity ? 0 : maxX});
+    treeWidths.set(root.id, {
+      minX: minX === Infinity ? 0 : minX,
+      maxX: maxX === -Infinity ? 0 : maxX,
+    });
   }
 
   // Shift trees horizontally to avoid overlap and position them side-by-side
@@ -488,14 +512,14 @@ function toFlowNodes(
     const range = treeWidths.get(root.id)!;
     const treeWidth = range.maxX - range.minX;
     const offset = currentRootX - range.minX;
-    
+
     // Apply offset to all nodes in this tree
     for (const [nodeId, pos] of positionById.entries()) {
       if (nodeToRoot.get(nodeId) === root.id) {
         pos.x += offset;
       }
     }
-    
+
     currentRootX += treeWidth + xUnit; // adjust gap between trees
   }
 
@@ -517,25 +541,28 @@ function toFlowNodes(
     }
   }
 
-  const flowNodes = result.nodes.map(n => {
-    const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
+  const flowNodes = result.nodes.map((n) => {
+    const s = stateStyles[n.promiseState];
     const meta = nodeMeta.get(n.id)!;
     const calculatedPos = positionById.get(n.id);
+    const isClickable = rejectionParentIds?.has(n.id);
     return {
       id: n.id,
-      position: calculatedPos ?? n.position ?? {x: 0, y: 0},
-      data: {label: meta.lines.join('\n')},
+      position: calculatedPos ?? n.position ?? { x: 0, y: 0 },
+      data: { label: meta.lines.join("\n") },
+      className: isClickable ? "clickable-node" : undefined,
       style: {
         background: s.background,
         border: `1.5px solid ${s.border}`,
         color: s.color,
-        padding: '10px 14px',
+        padding: "10px 14px",
         borderRadius: 8,
         fontFamily: FONT_MONO,
         fontSize: 11,
-        whiteSpace: 'pre-wrap' as const,
+        whiteSpace: "pre-wrap" as const,
         width: `${meta.widthCh}ch`,
         lineHeight: 1.5,
+        cursor: isClickable ? "pointer" : undefined,
       },
     };
   });
@@ -544,7 +571,7 @@ function toFlowNodes(
 }
 
 function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
-  return result.edges.map(e => {
+  return result.edges.map((e) => {
     const isRecursive = e.isRecursive || false;
     const edgeColor = isRecursive ? t.edgeRecursiveColor : t.edgeColor;
 
@@ -552,11 +579,20 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
       id: e.id,
       source: e.source,
       target: e.target,
-      markerEnd: {type: 'arrowclosed' as const, color: edgeColor, width: 22, height: 20},
+      label: undefined,
+      labelStyle: undefined,
+      labelBgStyle: undefined,
+      labelBgPadding: undefined,
+      markerEnd: {
+        type: "arrowclosed" as const,
+        color: edgeColor,
+        width: 22,
+        height: 20,
+      },
       style: {
         stroke: edgeColor,
         strokeWidth: 1.5,
-        strokeDasharray: isRecursive ? '5,5' : 'none',
+        strokeDasharray: isRecursive ? "5,5" : "none",
       },
     };
   });
@@ -565,29 +601,35 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
 // ── Inner component (needs ReactFlow context for fitView) ────────────────────
 
 function AppInner() {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState("");
   const [result, setResult] = useState<AnalysisResult | null>(null); // stores result of analysis
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [editorOpen, setEditorOpen] = useState(true);
   const [editorWidth, setEditorWidth] = useState(EDITOR_DEFAULT_WIDTH);
   const [dragging, setDragging] = useState(false);
-  const [theme, setTheme] = useState<Theme>('light');
-  const [selectedFunctionName, setSelectedFunctionName] = useState<string | null>(null);
+  const [theme, setTheme] = useState<Theme>("light");
+  const [selectedFunctionName, setSelectedFunctionName] = useState<
+    string | null
+  >(null);
+  const [unobservedPanelOpen, setUnobservedPanelOpen] = useState(true);
+  const [revealedRejections, setRevealedRejections] = useState<Set<string>>(
+    () => new Set(),
+  );
   const pendingFitRef = useRef(false);
-  const {fitView} = useReactFlow();
+  const { fitView } = useReactFlow();
 
   const t = tokens[theme];
   const toggleTheme = useCallback(
-    () => setTheme(prev => (prev === 'light' ? 'dark' : 'light')),
+    () => setTheme((prev) => (prev === "light" ? "dark" : "light")),
     [],
   );
 
   // Filter nodes and edges based on selected function
   // Filter the existing analysis to show only nodes and edges related to that function, by first finding the root (least number of non-recursive edges)
-  const getFilteredResults = useCallback((): AnalysisResult => {
+  const filteredResult = useMemo((): AnalysisResult => {
     if (!result || !selectedFunctionName) {
-      return result || {nodes: [], edges: []};
+      return result || { nodes: [], edges: [] };
     }
 
     // Find the function definition node (the one with fewest incoming edges is the root, used to distinguish recursive calls)
@@ -648,33 +690,170 @@ function AppInner() {
 
     // Include outcome nodes that are connected to reachable nodes
     for (const e of result.edges) {
-      if (e.target.startsWith('outcome_') && reachable.has(e.source)) {
+      if (e.target.startsWith("outcome_") && reachable.has(e.source)) {
         reachable.add(e.target);
       }
     }
 
     // Get the definition node to find its cleanest display name
-    const definitionNode = result.nodes.find(n => n.id === definitionNodeId);
-    const cleanFunctionName = definitionNode?.baseFunctionName || selectedFunctionName;
+    const definitionNode = result.nodes.find((n) => n.id === definitionNodeId);
+    const cleanFunctionName =
+      definitionNode?.baseFunctionName || selectedFunctionName;
     // Create filtered result with the definition node marked as neutral
     // and use the clean function name for display
     const filteredNodes = result.nodes
-      .filter(n => reachable.has(n.id))
-      .map(n =>
+      .filter((n) => reachable.has(n.id))
+      .map((n) =>
         n.id === definitionNodeId
-          ? {...n, promiseState: 'neutral' as const, functionName: cleanFunctionName}
+          ? {
+              ...n,
+              promiseState: "neutral" as const,
+              functionName: cleanFunctionName,
+            }
           : n,
       );
 
     const filteredEdges = result.edges.filter(
-      e => reachable.has(e.source) && reachable.has(e.target),
+      (e) => reachable.has(e.source) && reachable.has(e.target),
     );
 
     return {
-      nodes: filteredNodes as GraphNode[],
-      edges: filteredEdges as GraphEdge[],
+      nodes: filteredNodes,
+      edges: filteredEdges,
     };
   }, [result, selectedFunctionName]);
+
+  // Filter out hidden rejection nodes, and track which nodes have rejection children
+  const { displayResult, rejectionParentIds, nodesWithHiddenRejections } =
+    useMemo(() => {
+      // ── Prune branches that are entirely safe (neutral / handled) ───
+      const isSafe = (s: string) => s === "neutral" || s === "handled";
+
+      const nodeMap = new Map(filteredResult.nodes.map((n) => [n.id, n]));
+
+      // Build outgoing adjacency (excluding recursive edges)
+      const childrenOf = new Map<string, string[]>();
+      for (const n of filteredResult.nodes) childrenOf.set(n.id, []);
+      for (const e of filteredResult.edges) {
+        if (!e.isRecursive) childrenOf.get(e.source)?.push(e.target);
+      }
+
+      // Find roots (no incoming non-recursive edges)
+      const hasIncoming = new Set<string>();
+      for (const e of filteredResult.edges) {
+        if (!e.isRecursive) hasIncoming.add(e.target);
+      }
+      const rootIds = new Set(
+        filteredResult.nodes
+          .filter((n) => !hasIncoming.has(n.id))
+          .map((n) => n.id),
+      );
+
+      // For each node, is its entire subtree safe?
+      const cache = new Map<string, boolean>();
+      const isSubtreeSafe = (id: string): boolean => {
+        if (cache.has(id)) return cache.get(id)!;
+        const node = nodeMap.get(id);
+        if (!node || !isSafe(node.promiseState)) {
+          cache.set(id, false);
+          return false;
+        }
+        const safe = (childrenOf.get(id) ?? []).every((c) => isSubtreeSafe(c));
+        cache.set(id, safe);
+        return safe;
+      };
+      for (const n of filteredResult.nodes) isSubtreeSafe(n.id);
+
+      // Walk from roots, skipping entirely-safe child subtrees
+      const kept = new Set<string>();
+      const walk = (id: string) => {
+        kept.add(id);
+        for (const child of childrenOf.get(id) ?? []) {
+          if (!isSubtreeSafe(child)) walk(child);
+        }
+      };
+      for (const rid of rootIds) walk(rid);
+
+      const safePruned = {
+        nodes: filteredResult.nodes.filter((n) => kept.has(n.id)),
+        edges: filteredResult.edges.filter(
+          (e) => kept.has(e.source) && kept.has(e.target),
+        ),
+      };
+
+      // ── Rejection node hiding ──────────────────────────────────────
+      // Find all parent nodes that have rejection children
+      const allRejectionParents = new Set<string>();
+      for (const e of safePruned.edges) {
+        const targetNode = nodeMap.get(e.target);
+        if (targetNode?.isRejection) {
+          allRejectionParents.add(e.source);
+        }
+      }
+
+      // Determine which rejection nodes should be hidden
+      const hiddenRejectionIds = new Set<string>();
+      const parentsWithHidden = new Set<string>();
+      for (const e of safePruned.edges) {
+        const targetNode = nodeMap.get(e.target);
+        if (targetNode?.isRejection && !revealedRejections.has(e.source)) {
+          hiddenRejectionIds.add(targetNode.id);
+          parentsWithHidden.add(e.source);
+        }
+      }
+
+      const visibleNodes = safePruned.nodes.filter(
+        (n) => !hiddenRejectionIds.has(n.id),
+      );
+      const visibleNodeIds = new Set(visibleNodes.map((n) => n.id));
+      const visibleEdges = safePruned.edges.filter(
+        (e) => visibleNodeIds.has(e.source) && visibleNodeIds.has(e.target),
+      );
+
+      return {
+        displayResult: { nodes: visibleNodes, edges: visibleEdges },
+        rejectionParentIds: allRejectionParents,
+        nodesWithHiddenRejections: parentsWithHidden,
+      };
+    }, [filteredResult, revealedRejections]);
+
+  // Toggle rejection visibility for a node
+  const onNodeClick = useCallback(
+    (_event: React.MouseEvent, node: Node) => {
+      if (!rejectionParentIds.has(node.id)) return;
+      setRevealedRejections((prev) => {
+        const next = new Set(prev);
+        if (next.has(node.id)) {
+          next.delete(node.id);
+        } else {
+          next.add(node.id);
+        }
+        return next;
+      });
+    },
+    [rejectionParentIds],
+  );
+
+  // List of unobserved promises for the detail panel
+  const unobservedList = useMemo(() => {
+    return filteredResult.nodes
+      .filter((n) => n.promiseState === "unobserved")
+      .map((n) => ({
+        functionName: n.functionName,
+        line: n.callLine,
+      }));
+  }, [filteredResult]);
+
+  // Summary stats derived from the filtered result (counts from full result, not display-filtered)
+  const stats = useMemo(() => {
+    const counts = { handled: 0, unhandled: 0, unobserved: 0, rejected: 0 };
+    for (const n of filteredResult.nodes) {
+      if (n.promiseState in counts) {
+        counts[n.promiseState as keyof typeof counts]++;
+      }
+    }
+    return counts;
+  }, [filteredResult]);
 
   // ── Resize drag handling of the editor ──────────────────────────────────────────────
 
@@ -695,12 +874,12 @@ function AppInner() {
 
       const onUp = () => {
         setDragging(false);
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
       };
 
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
     },
     [editorWidth],
   );
@@ -711,7 +890,11 @@ function AppInner() {
     if (!pendingFitRef.current) return;
     const id = setTimeout(() => {
       pendingFitRef.current = false;
-      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM});
+      fitView({
+        padding: FIT_VIEW_PADDING,
+        duration: FIT_VIEW_DURATION,
+        maxZoom: FIT_VIEW_MAX_ZOOM,
+      });
     }, PANEL_TRANSITION_MS + FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
   }, [editorOpen, fitView]);
@@ -724,9 +907,18 @@ function AppInner() {
     const id = setTimeout(() => {
       // For single function trees, limit zoom to prevent over-zooming
       // For "All Functions" view (null), allow more zoom out flexibility
-      const zoomOptions = selectedFunctionName 
-        ? {padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM}
-        : {padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, minZoom: 0.1, maxZoom: 2.0};
+      const zoomOptions = selectedFunctionName
+        ? {
+            padding: FIT_VIEW_PADDING,
+            duration: FIT_VIEW_DURATION,
+            maxZoom: FIT_VIEW_MAX_ZOOM,
+          }
+        : {
+            padding: FIT_VIEW_PADDING,
+            duration: FIT_VIEW_DURATION,
+            minZoom: 0.1,
+            maxZoom: 2.0,
+          };
       fitView(zoomOptions);
     }, FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
@@ -734,59 +926,53 @@ function AppInner() {
 
   // ── Analyze ───────────────────────────────────────────────────────────
 
-  const analyze = useCallback(
-    async (source: string) => {
-      if (!source.trim()) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch('/api/analyze', {
-          method: 'POST',
-          headers: {'Content-Type': 'text/plain'},
-          body: source,
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error ?? 'Analysis failed');
-                
-        const layoutedResult = layoutGraph(json);
-        setResult(layoutedResult);
+  const analyze = useCallback(async (source: string) => {
+    if (!source.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: source,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Analysis failed");
 
-        // Find entry point nodes (explicitly called functions)
-        const entryPoints = layoutedResult.nodes
-          .filter(n => n.isEntryPoint)
-          .sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0));
+      const layoutedResult = layoutGraph(json);
+      setResult(layoutedResult);
 
-        // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
-        const defaultFunction = entryPoints[0]?.baseFunctionName || null;
-        console.log('Setting selectedFunctionName to:', defaultFunction);
-        setSelectedFunctionName(defaultFunction);
-        pendingFitRef.current = true;
-        setEditorOpen(false);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [fitView],
-  );
+      // Find entry point nodes (explicitly called functions)
+      const entryPoints = layoutedResult.nodes
+        .filter((n) => n.isEntryPoint)
+        .sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0));
+
+      // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
+      const defaultFunction = entryPoints[0]?.baseFunctionName || null;
+      setSelectedFunctionName(defaultFunction);
+      setRevealedRejections(new Set());
+      pendingFitRef.current = true;
+      setEditorOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   return (
-    <div
-      className="app-container"
-      style={{background: t.bg}}>
+    <div className="app-container" style={{ background: t.bg }}>
       {/* ── Editor panel ─────────────────────────────────────────── */}
       <div
-        className={`editor-panel ${dragging ? 'dragging' : ''}`}
+        className={`editor-panel ${dragging ? "dragging" : ""}`}
         style={{
           width: editorOpen ? editorWidth : 0,
           minWidth: editorOpen ? editorWidth : 0,
           background: t.editorBg,
-        }}>
-        <div
-          className="editor-header"
-          style={{borderColor: t.border}}>
-          <span className="editor-title" style={{color: t.text}}>
+        }}
+      >
+        <div className="editor-header" style={{ borderColor: t.border }}>
+          <span className="editor-title" style={{ color: t.text }}>
             Source
           </span>
           <div className="editor-controls">
@@ -797,14 +983,16 @@ function AppInner() {
               style={{
                 borderColor: t.btnSecBorder,
                 color: t.textMuted,
-              }}>
+              }}
+            >
               Load example
             </button>
             <button
               onClick={() => setEditorOpen(false)}
               className="btn-close"
-              style={{color: t.textMuted}}>
-              {'\u2715'}
+              style={{ color: t.textMuted }}
+            >
+              {"\u2715"}
             </button>
           </div>
         </div>
@@ -814,10 +1002,10 @@ function AppInner() {
             value={code}
             onChange={setCode}
             extensions={tsExtensions}
-            theme={theme === 'dark' ? 'dark' : 'light'}
+            theme={theme === "dark" ? "dark" : "light"}
             placeholder="Write or paste TypeScript here..."
             height="100%"
-            style={{height: '100%', fontSize: 13}}
+            style={{ height: "100%", fontSize: 13 }}
             basicSetup={{
               lineNumbers: true,
               foldGutter: false,
@@ -831,7 +1019,8 @@ function AppInner() {
           className="editor-footer"
           style={{
             borderColor: t.border,
-          }}>
+          }}
+        >
           <button
             onClick={() => analyze(code)}
             disabled={loading || !code.trim()}
@@ -839,14 +1028,13 @@ function AppInner() {
             style={{
               background: loading ? t.textFaint : t.btnBg,
               color: t.btnText,
-            }}>
-            {loading ? 'Analyzing...' : 'Analyze'}
+            }}
+          >
+            {loading ? "Analyzing..." : "Analyze"}
           </button>
 
           {error && (
-            <span
-              className="editor-error"
-              title={error}>
+            <span className="editor-error" title={error}>
               {error}
             </span>
           )}
@@ -857,14 +1045,14 @@ function AppInner() {
           onMouseDown={onDragStart}
           className="resize-handle"
           style={{
-            background: dragging ? t.border : 'transparent',
+            background: dragging ? t.border : "transparent",
             borderColor: t.border,
           }}
-          onMouseEnter={e => (e.currentTarget.style.background = t.border)}
-          onMouseLeave={e =>
+          onMouseEnter={(e) => (e.currentTarget.style.background = t.border)}
+          onMouseLeave={(e) =>
             (e.currentTarget.style.background = dragging
               ? t.border
-              : 'transparent')
+              : "transparent")
           }
         />
       </div>
@@ -872,17 +1060,30 @@ function AppInner() {
       {/* ── Graph panel ──────────────────────────────────────────── */}
       <div className="graph-panel">
         <ReactFlow
-          nodes={result ? toFlowNodes(getFilteredResults(), t, rootAnchor) : []}
-          edges={result ? toFlowEdges(getFilteredResults(), t) : []}
+          nodes={
+            result
+              ? toFlowNodes(
+                  displayResult,
+                  t,
+                  rootAnchor,
+                  nodesWithHiddenRejections,
+                  rejectionParentIds,
+                )
+              : []
+          }
+          edges={result ? toFlowEdges(displayResult, t) : []}
+          onNodeClick={onNodeClick}
           fitView
           minZoom={selectedFunctionName ? 0.5 : 0.1}
           maxZoom={selectedFunctionName ? FIT_VIEW_MAX_ZOOM : 2.0}
-          fitViewOptions={selectedFunctionName 
-            ? {padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM}
-            : {padding: FIT_VIEW_PADDING, minZoom: 0.1, maxZoom: 2.0}
+          fitViewOptions={
+            selectedFunctionName
+              ? { padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM }
+              : { padding: FIT_VIEW_PADDING, minZoom: 0.1, maxZoom: 2.0 }
           }
-          proOptions={{hideAttribution: true}}
-          style={{background: t.bg}}>
+          proOptions={{ hideAttribution: true }}
+          style={{ background: t.bg }}
+        >
           <Background color={t.gridColor} gap={GRID_GAP} />
           <Controls />
           <Panel position="top-right">
@@ -898,7 +1099,8 @@ function AppInner() {
                     background: t.panelBg,
                     color: t.textMuted,
                     borderColor: t.border,
-                  }}>
+                  }}
+                >
                   Editor
                 </button>
                 <ThemeToggle theme={theme} onToggle={toggleTheme} t={t} />
@@ -906,7 +1108,10 @@ function AppInner() {
             </Panel>
           )}
           {result && (
-            <Panel position="top-left" style={{marginTop: editorOpen ? '0' : '50px'}}>
+            <Panel
+              position="top-left"
+              style={{ marginTop: editorOpen ? "0" : "50px" }}
+            >
               <FunctionSelector
                 result={result}
                 selectedFunctionName={selectedFunctionName}
@@ -915,13 +1120,159 @@ function AppInner() {
               />
             </Panel>
           )}
+          {result &&
+            (stats.unhandled > 0 ||
+              stats.unobserved > 0 ||
+              stats.rejected > 0) && (
+              <Panel position="bottom-right">
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-end",
+                    gap: 6,
+                  }}
+                >
+                  {unobservedList.length > 0 && (
+                    <div
+                      style={{
+                        background: t.panelBg,
+                        border: `1px solid ${t.nodeUnobservedBorder}`,
+                        borderRadius: 6,
+                        fontFamily: FONT_MONO,
+                        fontSize: 11,
+                        maxWidth: 320,
+                        overflow: "hidden",
+                        display: "flex",
+                        flexDirection: "column",
+                      }}
+                    >
+                      {unobservedPanelOpen && (
+                        <div style={{ padding: "4px 0", order: 0 }}>
+                          {unobservedList.map((item, i) => (
+                            <div
+                              key={i}
+                              style={{
+                                padding: "3px 10px",
+                                color: t.text,
+                                borderBottom:
+                                  i < unobservedList.length - 1
+                                    ? `1px solid ${t.border}`
+                                    : "none",
+                              }}
+                            >
+                              <span style={{ color: t.nodeUnobservedText }}>
+                                {item.functionName}
+                              </span>
+                              {item.line && (
+                                <span
+                                  style={{
+                                    color: t.textMuted,
+                                    marginLeft: 8,
+                                  }}
+                                >
+                                  :{item.line}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <button
+                        onClick={() => setUnobservedPanelOpen((prev) => !prev)}
+                        style={{
+                          width: "100%",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          padding: "6px 10px",
+                          background: t.nodeUnobservedBg,
+                          border: "none",
+                          borderTop: unobservedPanelOpen
+                            ? `1px solid ${t.nodeUnobservedBorder}`
+                            : "none",
+                          color: t.nodeUnobservedText,
+                          fontFamily: FONT_MONO,
+                          fontSize: 11,
+                          cursor: "pointer",
+                          fontWeight: 600,
+                          order: 1,
+                        }}
+                      >
+                        <span>
+                          {unobservedList.length} unobserved promise
+                          {unobservedList.length !== 1 ? "s" : ""}
+                        </span>
+                        <span style={{ marginLeft: 8 }}>
+                          {unobservedPanelOpen ? "\u25BC" : "\u25B2"}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 6,
+                      padding: "5px 10px",
+                      background: t.panelBg,
+                      border: `1px solid ${t.border}`,
+                      borderRadius: 6,
+                      fontFamily: FONT_MONO,
+                      fontSize: 11,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    {stats.unhandled > 0 && (
+                      <span
+                        style={{
+                          padding: "2px 8px",
+                          borderRadius: 4,
+                          background: t.nodeUnhandledBg,
+                          border: `1px solid ${t.nodeUnhandledBorder}`,
+                          color: t.nodeUnhandledText,
+                        }}
+                      >
+                        {stats.unhandled} unhandled
+                      </span>
+                    )}
+                    {stats.unobserved > 0 && (
+                      <span
+                        style={{
+                          padding: "2px 8px",
+                          borderRadius: 4,
+                          background: t.nodeUnobservedBg,
+                          border: `1px solid ${t.nodeUnobservedBorder}`,
+                          color: t.nodeUnobservedText,
+                        }}
+                      >
+                        {stats.unobserved} unobserved
+                      </span>
+                    )}
+                    {stats.rejected > 0 && (
+                      <span
+                        style={{
+                          padding: "2px 8px",
+                          borderRadius: 4,
+                          background: t.nodeRejectedBg,
+                          border: `1px solid ${t.nodeRejectedBorder}`,
+                          color: t.nodeRejectedText,
+                        }}
+                      >
+                        {stats.rejected} rejected
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </Panel>
+            )}
         </ReactFlow>
 
         {!result && (
           <div className="graph-placeholder">
             <span
               className="graph-placeholder-text"
-              style={{color: t.textFaint}}>
+              style={{ color: t.textFaint }}
+            >
               Write code and press Analyze to visualize promise flow
             </span>
           </div>
