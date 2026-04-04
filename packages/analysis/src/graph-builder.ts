@@ -59,7 +59,7 @@ export function createRootNode(
     baseFunctionName: getFunctionSignature(func) || funcName,
     filePath: ctx.fileName,
     callLine,
-    promiseState: "synchronous",
+    promiseState: "neutral",
     pathConditions: pathConds,
   };
   if (isEntryPoint) {
@@ -129,7 +129,7 @@ export function expandFunction(
 
     let promiseState: GraphNode["promiseState"];
     if (!isPromise) {
-      promiseState = "synchronous";
+      promiseState = "neutral";
     } else if (!isObserved) {
       promiseState = "unobserved";
     } else if (isAwaited) {

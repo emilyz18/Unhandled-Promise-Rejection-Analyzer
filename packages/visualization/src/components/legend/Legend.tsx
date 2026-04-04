@@ -8,10 +8,10 @@ export function Legend({ theme }: { theme: Theme }) {
 
   const legendItems = [
     {
-      label: "synchronous / handled",
+      label: "handled / neutral",
       bg: t.nodeNeutralBg,
       border: t.nodeNeutralBorder,
-      description: "No promise issues — synchronous or properly caught",
+      description: "No promise issues — properly caught or non-async",
     },
     {
       label: "unhandled",

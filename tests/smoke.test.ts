@@ -46,7 +46,7 @@ describe("full fixture smoke test", () => {
 
     const mainNode = findNode(result, "main");
     expect(mainNode).toBeDefined();
-    expect(mainNode?.promiseState).toBe("synchronous");
+    expect(mainNode?.promiseState).toBe("neutral");
 
     const loadHandled = result.nodes.find(
       (n) => n.functionName === "loadUserProfile(42)",
@@ -62,7 +62,7 @@ describe("full fixture smoke test", () => {
     expect(loadUnobserved?.promiseState).toBe("unobserved");
 
     const notify = findNode(result, "notifyUser");
-    expect(notify?.promiseState).toBe("synchronous");
+    expect(notify?.promiseState).toBe("neutral");
 
     expect(result.nodes.length).toBeGreaterThan(5);
     expect(result.edges.length).toBeGreaterThan(5);

@@ -11,7 +11,7 @@ describe("promise state detection", () => {
     `;
     const result = analyzeSource(code);
     const node = findNode(result, "sync");
-    expect(node?.promiseState).toBe("synchronous");
+    expect(node?.promiseState).toBe("neutral");
   });
 
   it("marks awaited call inside try/catch as handled", () => {

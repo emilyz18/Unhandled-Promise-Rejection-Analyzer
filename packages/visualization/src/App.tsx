@@ -209,7 +209,7 @@ function toFlowNodes(
     GraphNode["promiseState"],
     { background: string; border: string; color: string }
   > = {
-    synchronous: neutralStyle,
+    neutral: neutralStyle,
     handled: neutralStyle,
     unhandled: {
       background: t.nodeUnhandledBg,
@@ -695,7 +695,7 @@ function AppInner() {
         n.id === definitionNodeId
           ? {
               ...n,
-              promiseState: "synchronous" as const,
+              promiseState: "neutral" as const,
               functionName: cleanFunctionName,
             }
           : n,

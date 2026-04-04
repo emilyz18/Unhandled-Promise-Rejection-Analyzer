@@ -4,12 +4,7 @@ export interface GraphNode {
   baseFunctionName: string; // Original function name without arguments
   filePath: string;
   callLine?: number; // Line number where the function is called
-  promiseState:
-    | "synchronous"
-    | "unobserved"
-    | "rejected"
-    | "handled"
-    | "unhandled";
+  promiseState: "neutral" | "unobserved" | "rejected" | "handled" | "unhandled";
   pathConditions: string[];
 
   // Optional metadata

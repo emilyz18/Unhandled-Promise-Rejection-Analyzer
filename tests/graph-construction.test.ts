@@ -11,7 +11,7 @@ describe("graph construction", () => {
     const result = analyzeSource(code);
     expect(result.nodes).toHaveLength(1);
     expect(result.nodes[0].functionName).toBe("main()");
-    expect(result.nodes[0].promiseState).toBe("synchronous");
+    expect(result.nodes[0].promiseState).toBe("neutral");
   });
 
   it("falls back to all functions as roots when no entry point", () => {
@@ -83,7 +83,7 @@ describe("graph construction", () => {
     );
     expect(fetchNodes).toHaveLength(3);
     const states = fetchNodes.map((n) => n.promiseState).sort();
-    expect(states).toEqual(["handled", "synchronous", "unhandled"]);
+    expect(states).toEqual(["handled", "neutral", "unhandled"]);
   });
 
   it("expands multi-level call chains", () => {
