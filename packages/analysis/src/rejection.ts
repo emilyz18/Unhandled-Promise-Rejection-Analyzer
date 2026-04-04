@@ -1,12 +1,12 @@
-import {SyntaxKind, Node} from 'ts-morph';
+import { SyntaxKind, Node } from "ts-morph";
 import {
   filterControlFlowConditions,
   isInNestedFunction,
-} from './ast-helpers.ts';
-import {symbolicExecution} from './symbolic-execution.ts';
+} from "./ast-helpers.ts";
+import { symbolicExecution } from "./symbolic-execution.ts";
 
 export interface RejectionPath {
-  rejectionType: 'throw' | 'reject';
+  rejectionType: "throw" | "reject";
   rejectionLine: number;
   rejectionPathConditions: string[];
 }
@@ -38,18 +38,18 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
   let firstRejectLine = 0;
   const newPromises = func
     .getDescendantsOfKind(SyntaxKind.NewExpression)
-    .filter(n => n.getExpression().getText() === 'Promise');
+    .filter((n) => n.getExpression().getText() === "Promise");
 
   for (const newPromise of newPromises) {
     const args = newPromise.getArguments();
 
     if (args.length > 0) {
       const callback = args[0];
-      
+
       // Collect reject() calls
       const rejectCalls = callback
         .getDescendantsOfKind(SyntaxKind.CallExpression)
-        .filter(call => call.getExpression().getText() === 'reject');
+        .filter((call) => call.getExpression().getText() === "reject");
 
       for (const rejectCall of rejectCalls) {
         const rejectLine = rejectCall.getStartLineNumber();
@@ -61,11 +61,12 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
         );
         rejectConditions.push(...conditions);
       }
-      
+
       // Also collect throw statements inside the Promise callback
-      const throwsInCallback = callback
-        .getDescendantsOfKind(SyntaxKind.ThrowStatement);
-      
+      const throwsInCallback = callback.getDescendantsOfKind(
+        SyntaxKind.ThrowStatement,
+      );
+
       for (const throwStmt of throwsInCallback) {
         const throwLine = throwStmt.getStartLineNumber();
         if (!firstThrowLine) firstThrowLine = throwLine;
@@ -80,11 +81,11 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
   }
 
   // Push rejection nodes (both throw error and reject) after all conditions have been collected
-  
+
   // Push single rejection node for all throws
   if (throwConditions.length > 0) {
     rejectionPaths.push({
-      rejectionType: 'throw',
+      rejectionType: "throw",
       rejectionLine: firstThrowLine,
       rejectionPathConditions: throwConditions,
     });
@@ -93,7 +94,7 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
   // Push single rejection node for all rejects
   if (rejectConditions.length > 0) {
     rejectionPaths.push({
-      rejectionType: 'reject',
+      rejectionType: "reject",
       rejectionLine: firstRejectLine,
       rejectionPathConditions: rejectConditions,
     });
