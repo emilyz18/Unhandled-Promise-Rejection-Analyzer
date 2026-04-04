@@ -227,7 +227,7 @@ export function expandFunction(
 /** Derive edge label, observation, and handling from the call-site analysis. */
 function computeEdgeMetadata(
   isPromise: boolean,
-  isAwaited: boolean | Node | null,
+  isAwaited: boolean | Node | null | undefined,
   isObserved: boolean,
   chain: { isChained: boolean; hasErrorHandler: boolean },
   promiseState: GraphNode["promiseState"],
