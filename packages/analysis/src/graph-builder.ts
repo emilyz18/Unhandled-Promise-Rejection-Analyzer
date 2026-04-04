@@ -53,9 +53,11 @@ export function createRootNode(
     stateAtCall?.pathConditions ?? [],
   );
 
+  const qualifiedDisplayName = getDisplayNameWithQualifier(displayName, '');
+
   const node: GraphNode = {
     id: rootId,
-    functionName: displayName,
+    functionName: qualifiedDisplayName,
     baseFunctionName: getFunctionSignature(func) || funcName,
     filePath: ctx.fileName,
     callLine,
@@ -109,9 +111,11 @@ export function expandFunction(
     if (!Node.isCallExpression(call)) continue;
 
     const calleeName = call.getExpression().getText();
-    if (!ctx.funcMap.has(calleeName)) continue;
+    const resolvedCalleeName = resolveMethodName(ctx.funcMap, calleeName);
+    
+    if (!ctx.funcMap.has(resolvedCalleeName)) continue;
 
-    const calleeFunc = ctx.funcMap.get(calleeName)!;
+    const calleeFunc = ctx.funcMap.get(resolvedCalleeName)!;
     const nodeId = nextId(ctx);
     const line = call.getStartLineNumber();
     const args = call
@@ -143,10 +147,12 @@ export function expandFunction(
       promiseState = chain.hasErrorHandler ? 'handled' : 'unhandled';
     }
 
+    const callDisplayName = getDisplayNameWithQualifier(resolvedCalleeName, args);
+
     ctx.nodes.push({
       id: nodeId,
-      functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
-      baseFunctionName: getFunctionSignature(calleeFunc) || calleeName,
+      functionName: callDisplayName,
+      baseFunctionName: getFunctionSignature(calleeFunc) || resolvedCalleeName,
       filePath: ctx.fileName,
       callLine: line,
       promiseState,
@@ -154,7 +160,7 @@ export function expandFunction(
     });
 
     // Check if this is a recursive call before creating the edge
-    const isRecursiveCall = visited.has(calleeName);
+    const isRecursiveCall = visited.has(resolvedCalleeName);
 
     // Normal parent -> child edge (solid)
     ctx.edges.push({
@@ -166,7 +172,7 @@ export function expandFunction(
 
     // If recursive, add a back-edge from child to the closest parent node in the call stack (blue dotted)
     if (isRecursiveCall) {
-      const calleeSignature = getFunctionSignature(calleeFunc) || calleeName;
+      const calleeSignature = getFunctionSignature(calleeFunc) || resolvedCalleeName;
       // search backwards from call stack to find the closest ancestor node that matches this function
       let recursiveTargetId: string | null = null;
       for (let i = callStack.length - 1; i >= 0; i--) {
@@ -187,14 +193,14 @@ export function expandFunction(
     }
 
     // Attach rejection nodes if this function can reject
-    const rejectionPaths = ctx.rejectionInfoByFunc.get(calleeName);
+    const rejectionPaths = ctx.rejectionInfoByFunc.get(resolvedCalleeName);
     if (rejectionPaths && rejectionPaths.length > 0) {
       for (const rejectionPath of rejectionPaths) {
         createRejectionNode(
           ctx,
           nodeId,
           rootId,
-          calleeName,
+          resolvedCalleeName,
           rejectionPath,
           pathConds,
         );
@@ -204,10 +210,10 @@ export function expandFunction(
     // Recurse into callee if not already on this path (cycle prevention)
     if (!isRecursiveCall) {
       const pathVisited = new Set(visited);
-      pathVisited.add(calleeName);
+      pathVisited.add(resolvedCalleeName);
       const newCallStack = [
         ...callStack,
-        { functionName: getFunctionSignature(calleeFunc) || calleeName, nodeId },
+        { functionName: getFunctionSignature(calleeFunc) || resolvedCalleeName, nodeId },
       ];
       expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds, newCallStack);
     }
@@ -216,6 +222,37 @@ export function expandFunction(
 
 function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
+}
+
+export function resolveMethodName( // get the class name for a method
+  funcMap: Map<string, Node>,
+  calleeName: string,
+): string | null {
+  // If it's already a qualified name (ClassName.methodName), use it directly
+  if (funcMap.has(calleeName)) {
+    return calleeName;
+  }
+
+  // Try to find a matching qualified method name (*.methodName)
+  for (const [key] of funcMap) {
+    if (key.includes('.')) {
+      const parts = key.split('.');
+      const methodPart = parts[parts.length - 1];
+      if (methodPart === calleeName) {
+        return key;
+      }
+    }
+  }
+
+  // Not found as qualified, return unqualified name (might be a top-level function)
+  return calleeName;
+}
+
+function getDisplayNameWithQualifier(qualifiedName: string, args: string): string {
+  if (args) {
+    return `${qualifiedName}(${args})`;
+  }
+  return `${qualifiedName}()`;
 }
 
 function getRejectionLabel(rejectionType: 'throw' | 'reject'): string {

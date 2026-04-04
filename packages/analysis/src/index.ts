@@ -6,6 +6,7 @@ import {
   createGraphBuildContext,
   createRootNode,
   expandFunction,
+  resolveMethodName,
 } from './graph-builder.ts';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -19,9 +20,23 @@ export function analyzeSource(
 
   // Collect all function declarations by name
   const funcMap = new Map<string, Node>();
+  
+  // Collect top-level functions
   for (const func of sourceFile.getFunctions()) {
     const name = func.getName();
     if (name) funcMap.set(name, func);
+  }
+
+  // Collect class methods as ClassName.methodName
+  for (const classDecl of sourceFile.getClasses()) {
+    const className = classDecl.getName();
+    for (const method of classDecl.getMethods()) {
+      const methodName = method.getName();
+      if (methodName && className) {
+        const qualifiedName = `${className}.${methodName}`;
+        funcMap.set(qualifiedName, method);
+      }
+    }
   }
 
   // Precompute rejection info for all functions
@@ -44,27 +59,28 @@ export function analyzeSource(
     if (!Node.isCallExpression(expr)) continue;
 
     const calleeName = expr.getExpression().getText();
-    const func = funcMap.get(calleeName);
+    const resolvedName = resolveMethodName(funcMap, calleeName);
+    const func = funcMap.get(resolvedName);
     if (!func) continue;
 
-    entryPoints.add(calleeName);
+    entryPoints.add(resolvedName);
 
     const args = expr
       .getArguments()
       .map(a => a.getText())
       .join(', ');
-    const displayName = args ? `${calleeName}(${args})` : `${calleeName}()`;
+    const displayName = args ? `${resolvedName}(${args})` : `${resolvedName}()`;
     const callLine = expr.getStartLineNumber();
 
     const rootId = createRootNode(
       ctx,
       func,
-      calleeName,
+      resolvedName,
       displayName,
       callLine,
       true,
     );
-    expandFunction(ctx, rootId, func, new Set([calleeName]), rootId, []);
+    expandFunction(ctx, rootId, func, new Set([resolvedName]), rootId, []);
   }
 
   // Create root nodes for non-entry-point functions (viewable in "All Functions" mode)
