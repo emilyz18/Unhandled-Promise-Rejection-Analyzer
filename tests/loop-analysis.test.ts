@@ -5,7 +5,7 @@ import { findNode } from "./helpers.ts";
 describe("loop analysis", () => {
   it("tracks path condition for a for loop", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         for (let i = 0; i < 3; i++) {
           await fetchData();
@@ -24,7 +24,7 @@ describe("loop analysis", () => {
 
   it("tracks path condition for a while loop", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         let hasMore = true;
         while (hasMore) {
@@ -44,7 +44,7 @@ describe("loop analysis", () => {
 
   it("tracks path condition for a do-while loop", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         do {
           await fetchData();
@@ -63,7 +63,7 @@ describe("loop analysis", () => {
 
   it("tracks path condition for a for-of loop", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         const urls = ["a", "b"];
         for (const url of urls) {
@@ -82,7 +82,7 @@ describe("loop analysis", () => {
 
   it("tracks path condition for a for-in loop", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         const obj = { a: 1, b: 2 };
         for (const key in obj) {
@@ -120,7 +120,7 @@ describe("loop analysis", () => {
 
   it("terminates on infinite loop (while true)", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         while (true) {
           await fetchData();
@@ -139,7 +139,7 @@ describe("loop analysis", () => {
 
   it("accumulates path conditions for nested loops", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         while (true) {
           for (let i = 0; i < 3; i++) {
@@ -160,7 +160,7 @@ describe("loop analysis", () => {
 
   it("marks await in loop inside try/catch as handled", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         try {
           for (const x of [1, 2, 3]) {
@@ -181,7 +181,7 @@ describe("loop analysis", () => {
 
   it("marks bare call in loop as unobserved", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function main() {
         for (let i = 0; i < 3; i++) {
           fetchData();

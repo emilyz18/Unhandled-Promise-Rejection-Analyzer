@@ -7,6 +7,7 @@ import {
   createRootNode,
   expandFunction,
   propagateHandling,
+  pruneNonRejectableNodes,
 } from "./graph-builder.ts";
 import path from "node:path";
 import fs from "node:fs";
@@ -88,6 +89,9 @@ export function analyzeSource(
 
   // Post-process: reclassify "unhandled" nodes that are caught by an ancestor
   propagateHandling(ctx.nodes, ctx.edges);
+
+  // Post-process: reclassify nodes whose subtree has no rejection paths as neutral
+  pruneNonRejectableNodes(ctx.nodes, ctx.edges);
 
   return { nodes: ctx.nodes, edges: ctx.edges };
 }

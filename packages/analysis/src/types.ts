@@ -33,12 +33,10 @@ export type SymbolicValue =
   | SymbolicObject
   | SymbolicArray;
 
-export type PathCondition = string;
-
 export interface SymbolicExecutionState {
   line: number;
   variables: Map<string, SymbolicValue>; // variable name → symbolic value
-  pathConditions: PathCondition[];
+  pathConditions: string[];
 }
 
 export interface SymbolicExecutor {

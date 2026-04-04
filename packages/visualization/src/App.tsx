@@ -22,18 +22,16 @@ import "./App.css";
 // ── Default example code ─────────────────────────────────────────────────────
 
 const EXAMPLE_CODE = `\
-// ── Functions that can reject ────────────────────────────────────
+// ── Rejection sources: throw + reject() ─────────────────────────
 
 async function fetchUser(id: number): Promise<{ id: number; name: string }> {
-  if (id < 0) throw new Error("User ID cannot be negative");
-  if (id === 0) throw new Error("User ID cannot be zero");
+  if (id <= 0) throw new Error("Invalid user ID");
   return { id, name: "user_" + id };
 }
 
 function saveAuditLog(action: string): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!action) reject(new Error("Empty action"));
-    if (action === "forbidden") throw new Error("Forbidden action");
     else resolve();
   });
 }
@@ -49,7 +47,7 @@ async function loadUserSafe(id: number): Promise<void> {
     const user = await fetchUser(id);
     console.log(user);
   } catch (e) {
-    console.error("Failed to load user:", e);
+    console.error("Failed:", e);
   }
 }
 
@@ -57,18 +55,34 @@ async function loadUserSafe(id: number): Promise<void> {
 
 async function loadUserUnsafe(id: number): Promise<void> {
   const user = await fetchUser(id);
-  const perms = await fetchPermissions(user.id);
-  console.log(user, perms);
+  console.log(user);
 }
 
-// ── Unobserved: promise created but never awaited ───────────────
+// ── Propagated handling: caller catches callee's unhandled ──────
+
+async function safeWrapper(id: number): Promise<void> {
+  try {
+    await loadUserUnsafe(id);
+  } catch (e) {
+    console.error("Caught upstream:", e);
+  }
+}
+
+// ── Unobserved: promise never awaited ───────────────────────────
 
 function fireAndForget(userId: number): void {
   fetchUser(userId);
-  fetchPermissions(userId);
+  saveAuditLog("user_visited");
 }
 
-// ── Promise chains: .then/.catch ────────────────────────────────
+// ── Neutral: void-prefixed intentional fire-and-forget ──────────
+
+function intentionalIgnore(userId: number): void {
+  void fetchUser(userId);
+  void saveAuditLog("background_task");
+}
+
+// ── Promise chains ──────────────────────────────────────────────
 
 function notifyUser(userId: number, msg: string): void {
   // handled: .then + .catch
@@ -78,6 +92,12 @@ function notifyUser(userId: number, msg: string): void {
 
   // unhandled: .then without .catch
   fetchUser(userId).then((u) => console.log(u.name));
+
+  // handled: two-arg .then(onResolve, onReject)
+  fetchPermissions(userId).then(
+    (perms) => console.log(perms),
+    (err) => console.error(err),
+  );
 }
 
 // ── If/else path conditions ─────────────────────────────────────
@@ -90,9 +110,9 @@ async function conditionalFetch(isAdmin: boolean): Promise<void> {
   }
 }
 
-// ── Loops: for, for-of, while ───────────────────────────────────
+// ── Loops: for-of, while, for ───────────────────────────────────
 
-async function processAllUsers(ids: number[]): Promise<void> {
+async function processUsers(ids: number[]): Promise<void> {
   for (const id of ids) {
     await fetchUser(id);
   }
@@ -116,28 +136,47 @@ async function batchAudit(actions: string[]): Promise<void> {
   }
 }
 
+// ── Direct recursion ────────────────────────────────────────────
+
+async function retryWithBackoff(id: number, attempts: number): Promise<void> {
+  try {
+    await fetchUser(id);
+  } catch (e) {
+    if (attempts > 0) {
+      await retryWithBackoff(id, attempts - 1);
+    }
+  }
+}
+
+// ── Mutual recursion ────────────────────────────────────────────
+
+async function syncUser(id: number): Promise<void> {
+  const user = await fetchUser(id);
+  await syncPermissions(user.id);
+}
+
+async function syncPermissions(userId: number): Promise<void> {
+  const perms = await fetchPermissions(userId);
+  if (perms.length === 0) {
+    await syncUser(userId);
+  }
+}
+
 // ── Entry point ─────────────────────────────────────────────────
 
 async function main() {
-  // handled
   await loadUserSafe(42);
-
-  // unhandled
+  await safeWrapper(10);
   await loadUserUnsafe(-5);
-
-  // unobserved
   fireAndForget(99);
-
-  // promise chains
+  intentionalIgnore(50);
   notifyUser(1, "Hello");
-
-  // conditional
   await conditionalFetch(true);
-
-  // loops
-  await processAllUsers([1, 2, 3]);
+  await processUsers([1, 2, 3]);
   await retryFetch(3);
   await batchAudit(["login", "logout"]);
+  await retryWithBackoff(5, 3);
+  await syncUser(1);
 }
 
 main();
@@ -154,7 +193,6 @@ const FIT_VIEW_DURATION = 400;
 const FIT_VIEW_SETTLE_MS = 100;
 const FIT_VIEW_MAX_ZOOM = 1.0; // Prevent excessive zoom for shallow trees
 const GRID_GAP = 20;
-const RESIZE_HANDLE_WIDTH = 5;
 const NODE_LABEL_PADDING = 4;
 const NODE_LABEL_MIN_WIDTH = 18;
 const FONT_MONO = "monospace";
@@ -258,7 +296,6 @@ function toFlowNodes(
   for (const n of result.nodes) {
     const lines: string[] = [n.functionName];
     if (n.callLine) lines.push(`Line: ${n.callLine}`);
-    if (n.ifCondition) lines.push(n.ifCondition);
     if (n.pathConditions.length) lines.push(`${n.pathConditions.join(", ")}`);
     if (nodesWithHiddenRejections?.has(n.id)) {
       lines.push("\u26A0 may reject (click to show)");

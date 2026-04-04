@@ -10,7 +10,7 @@ import { analyzeSource } from "../packages/analysis/src/index.ts";
 describe("unobserved promises collection", () => {
   it("collects bare async calls as unobserved", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function main() {
         fetchData();
       }
@@ -26,8 +26,8 @@ describe("unobserved promises collection", () => {
 
   it("collects multiple unobserved promises", () => {
     const code = `
-      async function fetchA() { return 1; }
-      async function fetchB() { return 2; }
+      async function fetchA(x: number) { if (x < 0) throw new Error("fail"); return 1; }
+      async function fetchB(x: number) { if (x < 0) throw new Error("fail"); return 2; }
       function main() {
         fetchA();
         fetchB();
@@ -105,7 +105,7 @@ describe("unobserved promises collection", () => {
 
   it("includes callLine for each unobserved promise (panel shows line numbers)", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function main() {
         fetchData();
       }
@@ -122,8 +122,8 @@ describe("unobserved promises collection", () => {
 
   it("mixes observed and unobserved calls correctly", () => {
     const code = `
-      async function fetchUser(id: number) { return { id }; }
-      async function fetchPerms(uid: number) { return ["read"]; }
+      async function fetchUser(id: number) { if (id < 0) throw new Error("fail"); return { id }; }
+      async function fetchPerms(uid: number) { if (uid < 0) throw new Error("fail"); return ["read"]; }
       async function main() {
         const user = await fetchUser(1);
         fetchPerms(user.id);

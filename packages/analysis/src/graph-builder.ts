@@ -329,6 +329,65 @@ function isCaughtByAncestor(
   }
 }
 
+/**
+ * Post-processing pass: reclassify "unhandled" or "unobserved" nodes whose
+ * subtree contains no rejection nodes as "neutral". If a callee can never
+ * reject, there is nothing to handle — flagging it is a false positive.
+ */
+export function pruneNonRejectableNodes(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+): void {
+  // Build children map (regular edges only)
+  const children = new Map<string, string[]>();
+  // Build recursive targets map (recursive back-edges only)
+  const recursiveTargets = new Map<string, string[]>();
+  for (const n of nodes) {
+    children.set(n.id, []);
+    recursiveTargets.set(n.id, []);
+  }
+  for (const e of edges) {
+    if (e.isRecursive) {
+      recursiveTargets.get(e.source)?.push(e.target);
+    } else {
+      children.get(e.source)?.push(e.target);
+    }
+  }
+
+  const nodeMap = new Map<string, GraphNode>();
+  for (const n of nodes) nodeMap.set(n.id, n);
+
+  // Memoized check: does this node's subtree contain any rejection node?
+  // Uses a sentinel (false) before recursing to break cycles.
+  const cache = new Map<string, boolean>();
+  function hasRejectionDescendant(nodeId: string): boolean {
+    if (cache.has(nodeId)) return cache.get(nodeId)!;
+    const node = nodeMap.get(nodeId);
+    if (!node) { cache.set(nodeId, false); return false; }
+    if (node.promiseState === "rejected") { cache.set(nodeId, true); return true; }
+
+    // Set sentinel before recursing to prevent infinite loops on cycles
+    cache.set(nodeId, false);
+
+    // Check regular children, then follow recursive back-edges to the
+    // target function (whose subtree IS expanded and may contain rejections)
+    const result =
+      (children.get(nodeId) ?? []).some(hasRejectionDescendant) ||
+      (recursiveTargets.get(nodeId) ?? []).some(hasRejectionDescendant);
+
+    cache.set(nodeId, result);
+    return result;
+  }
+
+  for (const node of nodes) {
+    if (node.promiseState !== "unhandled" && node.promiseState !== "unobserved")
+      continue;
+    if (!hasRejectionDescendant(node.id)) {
+      node.promiseState = "neutral";
+    }
+  }
+}
+
 function getRejectionLabel(rejectionType: "throw" | "reject"): string {
   if (rejectionType === "throw") return "throw Error";
   return "reject(err)";

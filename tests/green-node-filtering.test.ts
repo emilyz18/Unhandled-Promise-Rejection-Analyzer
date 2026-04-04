@@ -69,7 +69,7 @@ describe("green node filtering", () => {
 
   it("marks a subtree as unsafe when it contains an unhandled node", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         await fetchData();
       }
@@ -83,7 +83,7 @@ describe("green node filtering", () => {
 
   it("marks a subtree as unsafe when it contains an unobserved node", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function main() {
         fetchData();
       }
@@ -96,7 +96,7 @@ describe("green node filtering", () => {
 
   it("correctly splits safe and unsafe branches in the same tree", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function sync() { return 2; }
       async function main() {
         try { await fetchData(); } catch {}
@@ -134,7 +134,7 @@ describe("green node filtering", () => {
     const code = `
       function a() { return 1; }
       function b() { return 2; }
-      async function risky() { return 3; }
+      async function risky(x: number) { if (x < 0) throw new Error("fail"); return 3; }
       async function main() {
         a();
         b();
