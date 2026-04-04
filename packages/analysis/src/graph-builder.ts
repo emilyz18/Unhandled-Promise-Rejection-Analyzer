@@ -1,6 +1,6 @@
-import {Node} from 'ts-morph';
-import type {GraphNode, GraphEdge} from '../../types.ts';
-import type {RejectionPath} from './rejection.ts';
+import { Node } from "ts-morph";
+import type { GraphNode, GraphEdge } from "../../types.ts";
+import type { RejectionPath } from "./rejection.ts";
 import {
   getPromiseChainInfo,
   isInsideTryBlock,
@@ -8,8 +8,8 @@ import {
   getDirectCalls,
   getFunctionSignature,
   filterControlFlowConditions,
-} from './ast-helpers.ts';
-import {symbolicExecution} from './symbolic-execution.ts';
+} from "./ast-helpers.ts";
+import { symbolicExecution } from "./symbolic-execution.ts";
 
 /** Shared state for building the call graph. */
 export interface GraphBuildContext {
@@ -48,7 +48,7 @@ export function createRootNode(
   const rootId = nextId(ctx);
 
   const executor = symbolicExecution(func);
-  const stateAtCall = executor.states.find(s => s.line === callLine);
+  const stateAtCall = executor.states.find((s) => s.line === callLine);
   const pathConds = filterControlFlowConditions(
     stateAtCall?.pathConditions ?? [],
   );
@@ -59,7 +59,7 @@ export function createRootNode(
     baseFunctionName: getFunctionSignature(func) || funcName,
     filePath: ctx.fileName,
     callLine,
-    promiseState: 'synchronous',
+    promiseState: "synchronous",
     pathConditions: pathConds,
   };
   if (isEntryPoint) {
@@ -70,14 +70,7 @@ export function createRootNode(
   const rejectionPaths = ctx.rejectionInfoByFunc.get(funcName);
   if (rejectionPaths && rejectionPaths.length > 0) {
     for (const rejectionPath of rejectionPaths) {
-      createRejectionNode(
-        ctx,
-        rootId,
-        rootId,
-        funcName,
-        rejectionPath,
-        [],
-      );
+      createRejectionNode(ctx, rootId, rootId, funcName, rejectionPath, []);
     }
   }
 
@@ -99,9 +92,11 @@ export function expandFunction(
 
   // Initialize call stack with the root function on first call
   if (callStack.length === 0) {
-    const parentNode = ctx.nodes.find(n => n.id === parentId);
+    const parentNode = ctx.nodes.find((n) => n.id === parentId);
     if (parentNode) {
-      callStack = [{ functionName: parentNode.baseFunctionName, nodeId: parentId }];
+      callStack = [
+        { functionName: parentNode.baseFunctionName, nodeId: parentId },
+      ];
     }
   }
 
@@ -116,10 +111,10 @@ export function expandFunction(
     const line = call.getStartLineNumber();
     const args = call
       .getArguments()
-      .map(a => a.getText())
-      .join(', ');
+      .map((a) => a.getText())
+      .join(", ");
 
-    const stateAtCall = executor.states.find(s => s.line === line);
+    const stateAtCall = executor.states.find((s) => s.line === line);
     const pathConds = filterControlFlowConditions([
       ...parentPathConditions,
       ...(stateAtCall?.pathConditions ?? []),
@@ -132,15 +127,15 @@ export function expandFunction(
     const isObserved = !!isAwaited || chain.isChained;
     const isPromise = returnsPromise(calleeFunc);
 
-    let promiseState: GraphNode['promiseState'];
+    let promiseState: GraphNode["promiseState"];
     if (!isPromise) {
-      promiseState = 'synchronous';
+      promiseState = "synchronous";
     } else if (!isObserved) {
-      promiseState = 'unobserved';
+      promiseState = "unobserved";
     } else if (isAwaited) {
-      promiseState = isInsideTryBlock(callParent) ? 'handled' : 'unhandled';
+      promiseState = isInsideTryBlock(callParent) ? "handled" : "unhandled";
     } else {
-      promiseState = chain.hasErrorHandler ? 'handled' : 'unhandled';
+      promiseState = chain.hasErrorHandler ? "handled" : "unhandled";
     }
 
     ctx.nodes.push({
@@ -175,7 +170,7 @@ export function expandFunction(
           break;
         }
       }
-      
+
       if (recursiveTargetId) {
         ctx.edges.push({
           id: `e_${nodeId}_${recursiveTargetId}_recursive`,
@@ -207,9 +202,20 @@ export function expandFunction(
       pathVisited.add(calleeName);
       const newCallStack = [
         ...callStack,
-        { functionName: getFunctionSignature(calleeFunc) || calleeName, nodeId },
+        {
+          functionName: getFunctionSignature(calleeFunc) || calleeName,
+          nodeId,
+        },
       ];
-      expandFunction(ctx, nodeId, calleeFunc, pathVisited, rootId, pathConds, newCallStack);
+      expandFunction(
+        ctx,
+        nodeId,
+        calleeFunc,
+        pathVisited,
+        rootId,
+        pathConds,
+        newCallStack,
+      );
     }
   }
 }
@@ -218,9 +224,9 @@ function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
 }
 
-function getRejectionLabel(rejectionType: 'throw' | 'reject'): string {
-  if (rejectionType === 'throw') return 'throw Error';
-  return 'reject(err)';
+function getRejectionLabel(rejectionType: "throw" | "reject"): string {
+  if (rejectionType === "throw") return "throw Error";
+  return "reject(err)";
 }
 
 /** Create a rejection outcome node for a function call. Each rejection point gets its own node. */
@@ -247,7 +253,7 @@ function createRejectionNode(
     baseFunctionName: `${funcName}_rejection`,
     filePath: ctx.fileName,
     callLine: rejectionPath.rejectionLine,
-    promiseState: 'rejected',
+    promiseState: "rejected",
     pathConditions: pathConds,
   });
 

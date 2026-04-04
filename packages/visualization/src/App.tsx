@@ -1,4 +1,4 @@
-import {useState, useCallback, useRef, useEffect} from 'react';
+import { useState, useCallback, useRef, useEffect } from "react";
 import {
   ReactFlow,
   Background,
@@ -8,16 +8,16 @@ import {
   ReactFlowProvider,
   type Node,
   type Edge,
-} from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
-import CodeMirror from '@uiw/react-codemirror';
-import {javascript} from '@codemirror/lang-javascript';
-import type {AnalysisResult, GraphEdge, GraphNode} from '../../types.ts';
-import {Legend} from './components/legend/Legend.tsx';
-import {FunctionSelector} from './components/function-selector/FunctionSelector.tsx';
-import {layoutGraph} from './layoutGraph.ts';
-import {type Theme, tokens} from './theme.ts';
-import './App.css';
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import CodeMirror from "@uiw/react-codemirror";
+import { javascript } from "@codemirror/lang-javascript";
+import type { AnalysisResult, GraphEdge, GraphNode } from "../../types.ts";
+import { Legend } from "./components/legend/Legend.tsx";
+import { FunctionSelector } from "./components/function-selector/FunctionSelector.tsx";
+import { layoutGraph } from "./layoutGraph.ts";
+import { type Theme, tokens } from "./theme.ts";
+import "./App.css";
 
 // ── Default example code ─────────────────────────────────────────────────────
 
@@ -157,11 +157,11 @@ const GRID_GAP = 20;
 const RESIZE_HANDLE_WIDTH = 5;
 const NODE_LABEL_PADDING = 4;
 const NODE_LABEL_MIN_WIDTH = 18;
-const FONT_MONO = 'monospace';
-const tsExtensions = [javascript({typescript: true, jsx: true})];
+const FONT_MONO = "monospace";
+const tsExtensions = [javascript({ typescript: true, jsx: true })];
 
 // Root anchor for tree layout (passed to toFlowNodes)
-const rootAnchor = {x: 560, y: -160};
+const rootAnchor = { x: 560, y: -160 };
 
 // ── Theme toggle button ──────────────────────────────────────────────────────
 
@@ -177,14 +177,15 @@ function ThemeToggle({
   return (
     <button
       onClick={onToggle}
-      title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+      title={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
       className="btn-secondary"
       style={{
         fontSize: 15,
         borderColor: t.btnSecBorder,
         color: t.textMuted,
-      }}>
-      {theme === 'light' ? '\u263E' : '\u2600'}
+      }}
+    >
+      {theme === "light" ? "\u263E" : "\u2600"}
     </button>
   );
 }
@@ -194,9 +195,9 @@ function ThemeToggle({
 function toFlowNodes(
   result: AnalysisResult,
   t: typeof tokens.light,
-  rootAnchorTopLeft: {x: number; y: number},
+  rootAnchorTopLeft: { x: number; y: number },
 ): Node[] {
-  type XY = {x: number; y: number};
+  type XY = { x: number; y: number };
   type EdgeT = (typeof result.edges)[number];
 
   const stateStyles = {
@@ -220,9 +221,9 @@ function toFlowNodes(
       border: t.nodeRejectedBorder,
       color: t.nodeRejectedText,
     },
-  } as Record<string, {background: string; border: string; color: string}>;
+  } as Record<string, { background: string; border: string; color: string }>;
 
-  const nodeById = new Map(result.nodes.map(n => [n.id, n]));
+  const nodeById = new Map(result.nodes.map((n) => [n.id, n]));
 
   // Collect the incoming and outgoing edges for each node.
   const incoming = new Map<string, EdgeT[]>();
@@ -240,27 +241,25 @@ function toFlowNodes(
   }
 
   // Root = node with no incoming edges (graph entrypoint).
-  const roots = result.nodes.filter(n => (incoming.get(n.id)?.length ?? 0) === 0);
+  const roots = result.nodes.filter(
+    (n) => (incoming.get(n.id)?.length ?? 0) === 0,
+  );
 
   // Precompute labels and an estimated width for each node so we can lay out centers.
-  const nodeMeta = new Map<
-    string,
-    {lines: string[]; widthCh: number}
-  >();
+  const nodeMeta = new Map<string, { lines: string[]; widthCh: number }>();
 
   for (const n of result.nodes) {
     const lines: string[] = [n.functionName];
     if (n.callLine) lines.push(`Line: ${n.callLine}`);
     if (n.ifCondition) lines.push(n.ifCondition);
-    if (n.pathConditions.length)
-      lines.push(`${n.pathConditions.join(', ')}`);
+    if (n.pathConditions.length) lines.push(`${n.pathConditions.join(", ")}`);
 
-    const maxLineChars = Math.max(...lines.map(l => l.length));
+    const maxLineChars = Math.max(...lines.map((l) => l.length));
     const widthCh = Math.max(
       maxLineChars + NODE_LABEL_PADDING,
       NODE_LABEL_MIN_WIDTH,
     );
-    nodeMeta.set(n.id, {lines, widthCh});
+    nodeMeta.set(n.id, { lines, widthCh });
   }
 
   const yStep = 160;
@@ -271,13 +270,13 @@ function toFlowNodes(
   // Depth by shortest path from root(s) (for consistent vertical tiers).
   // When viewing all functions, start from all root nodes (nodes with no incoming edges).
   const depth = new Map<string, number>();
-  
+
   // Initialize BFS queue with all roots
-  const q: string[] = roots.map(r => r.id);
+  const q: string[] = roots.map((r) => r.id);
   for (const rootNodeId of q) {
     depth.set(rootNodeId, 0);
   }
-  
+
   // BFS from all roots
   let qIdx = 0;
   while (qIdx < q.length) {
@@ -293,7 +292,7 @@ function toFlowNodes(
       }
     }
   }
-  
+
   // Assign depth to any unreached nodes (shouldn't happen, but be safe)
   if (depth.size < result.nodes.length) {
     let maxDepth = Math.max(...Array.from(depth.values()), 0);
@@ -306,7 +305,7 @@ function toFlowNodes(
 
   // Choose a primary parent per node so the graph behaves like a rooted tree for x layout.
   const primaryParent = new Map<string, string | null>();
-  
+
   // Mark all roots as having no parent
   for (const root of roots) {
     primaryParent.set(root.id, null);
@@ -316,12 +315,12 @@ function toFlowNodes(
   for (const n of result.nodes) primaryChildren.set(n.id, []);
 
   for (const n of result.nodes) {
-    if (roots.some(r => r.id === n.id)) continue; // Skip root nodes
+    if (roots.some((r) => r.id === n.id)) continue; // Skip root nodes
     const incEdges = incoming.get(n.id) ?? [];
     if (!incEdges.length) continue;
 
     const primary = incEdges
-      .map(e => e.source)
+      .map((e) => e.source)
       .sort((a, b) => {
         const na = nodeById.get(a)!;
         const nb = nodeById.get(b)!;
@@ -334,7 +333,10 @@ function toFlowNodes(
 
   // Order primary children deterministically.
   for (const [u, children] of primaryChildren.entries()) {
-    children.sort((a, b) => (nodeById.get(a)!.callLine ?? 0) - (nodeById.get(b)!.callLine ?? 0));
+    children.sort(
+      (a, b) =>
+        (nodeById.get(a)!.callLine ?? 0) - (nodeById.get(b)!.callLine ?? 0),
+    );
     primaryChildren.set(u, children);
   }
 
@@ -357,7 +359,7 @@ function toFlowNodes(
 
   // Layout in terms of React Flow top-left coordinates.
   const xById = new Map<string, number>();
-  
+
   // For each root, layout its tree starting at x=0 to calculate actual widths needed
   // Then shift trees horizontally to avoid overlap
   for (const root of roots) {
@@ -377,8 +379,7 @@ function toFlowNodes(
     let running = 0;
     for (const c of children) {
       const w = leafCount(c);
-      const childCenter =
-        parentX + (running + w / 2 - total / 2) * xUnit;
+      const childCenter = parentX + (running + w / 2 - total / 2) * xUnit;
       running += w;
       xById.set(c, childCenter);
       layoutX(c);
@@ -395,8 +396,10 @@ function toFlowNodes(
     const inc = incoming.get(n.id) ?? [];
     if (inc.length <= 1) continue;
 
-    const parents = [...new Set(inc.map(e => e.source))];
-    const parentXs = parents.filter(p => xById.has(p)).map(p => xById.get(p)!);
+    const parents = [...new Set(inc.map((e) => e.source))];
+    const parentXs = parents
+      .filter((p) => xById.has(p))
+      .map((p) => xById.get(p)!);
     if (!parentXs.length) continue;
 
     const avg = parentXs.reduce((a, b) => a + b, 0) / parentXs.length;
@@ -435,7 +438,7 @@ function toFlowNodes(
   const nodesByDepthAndTree = new Map<string, string[]>();
   for (const n of result.nodes) {
     const d = depth.get(n.id) ?? 999;
-    const tree = nodeToRoot.get(n.id) ?? 'unknown';
+    const tree = nodeToRoot.get(n.id) ?? "unknown";
     const key = `${d}:${tree}`;
     const arr = nodesByDepthAndTree.get(key) ?? [];
     arr.push(n.id);
@@ -444,11 +447,11 @@ function toFlowNodes(
 
   for (const [_key, ids] of nodesByDepthAndTree.entries()) {
     const tier = ids
-      .map(id => {
+      .map((id) => {
         const pos = positionById.get(id);
         const meta = nodeMeta.get(id)!;
         const widthPx = meta.widthCh * charPx;
-        return {id, pos: pos!, widthPx};
+        return { id, pos: pos!, widthPx };
       })
       // Sort by current X so we can sweep and push to the right.
       .sort((a, b) => a.pos.x - b.pos.x);
@@ -468,9 +471,10 @@ function toFlowNodes(
   }
 
   // Calculate actual width each tree occupies
-  const treeWidths = new Map<string, {minX: number; maxX: number}>();
+  const treeWidths = new Map<string, { minX: number; maxX: number }>();
   for (const root of roots) {
-    let minX = Infinity, maxX = -Infinity;
+    let minX = Infinity,
+      maxX = -Infinity;
     for (const [nodeId, pos] of positionById.entries()) {
       if (nodeToRoot.get(nodeId) === root.id) {
         const meta = nodeMeta.get(nodeId)!;
@@ -479,7 +483,10 @@ function toFlowNodes(
         maxX = Math.max(maxX, pos.x + widthPx);
       }
     }
-    treeWidths.set(root.id, {minX: minX === Infinity ? 0 : minX, maxX: maxX === -Infinity ? 0 : maxX});
+    treeWidths.set(root.id, {
+      minX: minX === Infinity ? 0 : minX,
+      maxX: maxX === -Infinity ? 0 : maxX,
+    });
   }
 
   // Shift trees horizontally to avoid overlap and position them side-by-side
@@ -488,14 +495,14 @@ function toFlowNodes(
     const range = treeWidths.get(root.id)!;
     const treeWidth = range.maxX - range.minX;
     const offset = currentRootX - range.minX;
-    
+
     // Apply offset to all nodes in this tree
     for (const [nodeId, pos] of positionById.entries()) {
       if (nodeToRoot.get(nodeId) === root.id) {
         pos.x += offset;
       }
     }
-    
+
     currentRootX += treeWidth + xUnit; // adjust gap between trees
   }
 
@@ -517,23 +524,23 @@ function toFlowNodes(
     }
   }
 
-  const flowNodes = result.nodes.map(n => {
+  const flowNodes = result.nodes.map((n) => {
     const s = stateStyles[n.promiseState] ?? stateStyles.neutral;
     const meta = nodeMeta.get(n.id)!;
     const calculatedPos = positionById.get(n.id);
     return {
       id: n.id,
-      position: calculatedPos ?? n.position ?? {x: 0, y: 0},
-      data: {label: meta.lines.join('\n')},
+      position: calculatedPos ?? n.position ?? { x: 0, y: 0 },
+      data: { label: meta.lines.join("\n") },
       style: {
         background: s.background,
         border: `1.5px solid ${s.border}`,
         color: s.color,
-        padding: '10px 14px',
+        padding: "10px 14px",
         borderRadius: 8,
         fontFamily: FONT_MONO,
         fontSize: 11,
-        whiteSpace: 'pre-wrap' as const,
+        whiteSpace: "pre-wrap" as const,
         width: `${meta.widthCh}ch`,
         lineHeight: 1.5,
       },
@@ -544,7 +551,7 @@ function toFlowNodes(
 }
 
 function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
-  return result.edges.map(e => {
+  return result.edges.map((e) => {
     const isRecursive = e.isRecursive || false;
     const edgeColor = isRecursive ? t.edgeRecursiveColor : t.edgeColor;
 
@@ -552,11 +559,16 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
       id: e.id,
       source: e.source,
       target: e.target,
-      markerEnd: {type: 'arrowclosed' as const, color: edgeColor, width: 22, height: 20},
+      markerEnd: {
+        type: "arrowclosed" as const,
+        color: edgeColor,
+        width: 22,
+        height: 20,
+      },
       style: {
         stroke: edgeColor,
         strokeWidth: 1.5,
-        strokeDasharray: isRecursive ? '5,5' : 'none',
+        strokeDasharray: isRecursive ? "5,5" : "none",
       },
     };
   });
@@ -565,21 +577,23 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
 // ── Inner component (needs ReactFlow context for fitView) ────────────────────
 
 function AppInner() {
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState("");
   const [result, setResult] = useState<AnalysisResult | null>(null); // stores result of analysis
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [editorOpen, setEditorOpen] = useState(true);
   const [editorWidth, setEditorWidth] = useState(EDITOR_DEFAULT_WIDTH);
   const [dragging, setDragging] = useState(false);
-  const [theme, setTheme] = useState<Theme>('light');
-  const [selectedFunctionName, setSelectedFunctionName] = useState<string | null>(null);
+  const [theme, setTheme] = useState<Theme>("light");
+  const [selectedFunctionName, setSelectedFunctionName] = useState<
+    string | null
+  >(null);
   const pendingFitRef = useRef(false);
-  const {fitView} = useReactFlow();
+  const { fitView } = useReactFlow();
 
   const t = tokens[theme];
   const toggleTheme = useCallback(
-    () => setTheme(prev => (prev === 'light' ? 'dark' : 'light')),
+    () => setTheme((prev) => (prev === "light" ? "dark" : "light")),
     [],
   );
 
@@ -587,7 +601,7 @@ function AppInner() {
   // Filter the existing analysis to show only nodes and edges related to that function, by first finding the root (least number of non-recursive edges)
   const getFilteredResults = useCallback((): AnalysisResult => {
     if (!result || !selectedFunctionName) {
-      return result || {nodes: [], edges: []};
+      return result || { nodes: [], edges: [] };
     }
 
     // Find the function definition node (the one with fewest incoming edges is the root, used to distinguish recursive calls)
@@ -648,26 +662,31 @@ function AppInner() {
 
     // Include outcome nodes that are connected to reachable nodes
     for (const e of result.edges) {
-      if (e.target.startsWith('outcome_') && reachable.has(e.source)) {
+      if (e.target.startsWith("outcome_") && reachable.has(e.source)) {
         reachable.add(e.target);
       }
     }
 
     // Get the definition node to find its cleanest display name
-    const definitionNode = result.nodes.find(n => n.id === definitionNodeId);
-    const cleanFunctionName = definitionNode?.baseFunctionName || selectedFunctionName;
+    const definitionNode = result.nodes.find((n) => n.id === definitionNodeId);
+    const cleanFunctionName =
+      definitionNode?.baseFunctionName || selectedFunctionName;
     // Create filtered result with the definition node marked as neutral
     // and use the clean function name for display
     const filteredNodes = result.nodes
-      .filter(n => reachable.has(n.id))
-      .map(n =>
+      .filter((n) => reachable.has(n.id))
+      .map((n) =>
         n.id === definitionNodeId
-          ? {...n, promiseState: 'neutral' as const, functionName: cleanFunctionName}
+          ? {
+              ...n,
+              promiseState: "neutral" as const,
+              functionName: cleanFunctionName,
+            }
           : n,
       );
 
     const filteredEdges = result.edges.filter(
-      e => reachable.has(e.source) && reachable.has(e.target),
+      (e) => reachable.has(e.source) && reachable.has(e.target),
     );
 
     return {
@@ -695,12 +714,12 @@ function AppInner() {
 
       const onUp = () => {
         setDragging(false);
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
       };
 
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
     },
     [editorWidth],
   );
@@ -711,7 +730,11 @@ function AppInner() {
     if (!pendingFitRef.current) return;
     const id = setTimeout(() => {
       pendingFitRef.current = false;
-      fitView({padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM});
+      fitView({
+        padding: FIT_VIEW_PADDING,
+        duration: FIT_VIEW_DURATION,
+        maxZoom: FIT_VIEW_MAX_ZOOM,
+      });
     }, PANEL_TRANSITION_MS + FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
   }, [editorOpen, fitView]);
@@ -724,9 +747,18 @@ function AppInner() {
     const id = setTimeout(() => {
       // For single function trees, limit zoom to prevent over-zooming
       // For "All Functions" view (null), allow more zoom out flexibility
-      const zoomOptions = selectedFunctionName 
-        ? {padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, maxZoom: FIT_VIEW_MAX_ZOOM}
-        : {padding: FIT_VIEW_PADDING, duration: FIT_VIEW_DURATION, minZoom: 0.1, maxZoom: 2.0};
+      const zoomOptions = selectedFunctionName
+        ? {
+            padding: FIT_VIEW_PADDING,
+            duration: FIT_VIEW_DURATION,
+            maxZoom: FIT_VIEW_MAX_ZOOM,
+          }
+        : {
+            padding: FIT_VIEW_PADDING,
+            duration: FIT_VIEW_DURATION,
+            minZoom: 0.1,
+            maxZoom: 2.0,
+          };
       fitView(zoomOptions);
     }, FIT_VIEW_SETTLE_MS);
     return () => clearTimeout(id);
@@ -740,25 +772,25 @@ function AppInner() {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch('/api/analyze', {
-          method: 'POST',
-          headers: {'Content-Type': 'text/plain'},
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
           body: source,
         });
         const json = await res.json();
-        if (!res.ok) throw new Error(json.error ?? 'Analysis failed');
-                
+        if (!res.ok) throw new Error(json.error ?? "Analysis failed");
+
         const layoutedResult = layoutGraph(json);
         setResult(layoutedResult);
 
         // Find entry point nodes (explicitly called functions)
         const entryPoints = layoutedResult.nodes
-          .filter(n => n.isEntryPoint)
+          .filter((n) => n.isEntryPoint)
           .sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0));
 
         // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
         const defaultFunction = entryPoints[0]?.baseFunctionName || null;
-        console.log('Setting selectedFunctionName to:', defaultFunction);
+        console.log("Setting selectedFunctionName to:", defaultFunction);
         setSelectedFunctionName(defaultFunction);
         pendingFitRef.current = true;
         setEditorOpen(false);
@@ -772,21 +804,18 @@ function AppInner() {
   );
 
   return (
-    <div
-      className="app-container"
-      style={{background: t.bg}}>
+    <div className="app-container" style={{ background: t.bg }}>
       {/* ── Editor panel ─────────────────────────────────────────── */}
       <div
-        className={`editor-panel ${dragging ? 'dragging' : ''}`}
+        className={`editor-panel ${dragging ? "dragging" : ""}`}
         style={{
           width: editorOpen ? editorWidth : 0,
           minWidth: editorOpen ? editorWidth : 0,
           background: t.editorBg,
-        }}>
-        <div
-          className="editor-header"
-          style={{borderColor: t.border}}>
-          <span className="editor-title" style={{color: t.text}}>
+        }}
+      >
+        <div className="editor-header" style={{ borderColor: t.border }}>
+          <span className="editor-title" style={{ color: t.text }}>
             Source
           </span>
           <div className="editor-controls">
@@ -797,14 +826,16 @@ function AppInner() {
               style={{
                 borderColor: t.btnSecBorder,
                 color: t.textMuted,
-              }}>
+              }}
+            >
               Load example
             </button>
             <button
               onClick={() => setEditorOpen(false)}
               className="btn-close"
-              style={{color: t.textMuted}}>
-              {'\u2715'}
+              style={{ color: t.textMuted }}
+            >
+              {"\u2715"}
             </button>
           </div>
         </div>
@@ -814,10 +845,10 @@ function AppInner() {
             value={code}
             onChange={setCode}
             extensions={tsExtensions}
-            theme={theme === 'dark' ? 'dark' : 'light'}
+            theme={theme === "dark" ? "dark" : "light"}
             placeholder="Write or paste TypeScript here..."
             height="100%"
-            style={{height: '100%', fontSize: 13}}
+            style={{ height: "100%", fontSize: 13 }}
             basicSetup={{
               lineNumbers: true,
               foldGutter: false,
@@ -831,7 +862,8 @@ function AppInner() {
           className="editor-footer"
           style={{
             borderColor: t.border,
-          }}>
+          }}
+        >
           <button
             onClick={() => analyze(code)}
             disabled={loading || !code.trim()}
@@ -839,14 +871,13 @@ function AppInner() {
             style={{
               background: loading ? t.textFaint : t.btnBg,
               color: t.btnText,
-            }}>
-            {loading ? 'Analyzing...' : 'Analyze'}
+            }}
+          >
+            {loading ? "Analyzing..." : "Analyze"}
           </button>
 
           {error && (
-            <span
-              className="editor-error"
-              title={error}>
+            <span className="editor-error" title={error}>
               {error}
             </span>
           )}
@@ -857,14 +888,14 @@ function AppInner() {
           onMouseDown={onDragStart}
           className="resize-handle"
           style={{
-            background: dragging ? t.border : 'transparent',
+            background: dragging ? t.border : "transparent",
             borderColor: t.border,
           }}
-          onMouseEnter={e => (e.currentTarget.style.background = t.border)}
-          onMouseLeave={e =>
+          onMouseEnter={(e) => (e.currentTarget.style.background = t.border)}
+          onMouseLeave={(e) =>
             (e.currentTarget.style.background = dragging
               ? t.border
-              : 'transparent')
+              : "transparent")
           }
         />
       </div>
@@ -877,12 +908,14 @@ function AppInner() {
           fitView
           minZoom={selectedFunctionName ? 0.5 : 0.1}
           maxZoom={selectedFunctionName ? FIT_VIEW_MAX_ZOOM : 2.0}
-          fitViewOptions={selectedFunctionName 
-            ? {padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM}
-            : {padding: FIT_VIEW_PADDING, minZoom: 0.1, maxZoom: 2.0}
+          fitViewOptions={
+            selectedFunctionName
+              ? { padding: FIT_VIEW_PADDING, maxZoom: FIT_VIEW_MAX_ZOOM }
+              : { padding: FIT_VIEW_PADDING, minZoom: 0.1, maxZoom: 2.0 }
           }
-          proOptions={{hideAttribution: true}}
-          style={{background: t.bg}}>
+          proOptions={{ hideAttribution: true }}
+          style={{ background: t.bg }}
+        >
           <Background color={t.gridColor} gap={GRID_GAP} />
           <Controls />
           <Panel position="top-right">
@@ -898,7 +931,8 @@ function AppInner() {
                     background: t.panelBg,
                     color: t.textMuted,
                     borderColor: t.border,
-                  }}>
+                  }}
+                >
                   Editor
                 </button>
                 <ThemeToggle theme={theme} onToggle={toggleTheme} t={t} />
@@ -906,7 +940,10 @@ function AppInner() {
             </Panel>
           )}
           {result && (
-            <Panel position="top-left" style={{marginTop: editorOpen ? '0' : '50px'}}>
+            <Panel
+              position="top-left"
+              style={{ marginTop: editorOpen ? "0" : "50px" }}
+            >
               <FunctionSelector
                 result={result}
                 selectedFunctionName={selectedFunctionName}
@@ -921,7 +958,8 @@ function AppInner() {
           <div className="graph-placeholder">
             <span
               className="graph-placeholder-text"
-              style={{color: t.textFaint}}>
+              style={{ color: t.textFaint }}
+            >
               Write code and press Analyze to visualize promise flow
             </span>
           </div>

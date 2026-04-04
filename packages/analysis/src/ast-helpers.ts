@@ -1,4 +1,4 @@
-import {Node} from 'ts-morph';
+import { Node } from "ts-morph";
 
 /** Walk up the .then()/.catch() chain from a call expression. */
 export function getPromiseChainInfo(call: Node): {
@@ -14,18 +14,18 @@ export function getPromiseChainInfo(call: Node): {
     if (!parent || !Node.isPropertyAccessExpression(parent)) break;
 
     const propName = parent.getName();
-    if (propName !== 'then' && propName !== 'catch' && propName !== 'finally')
+    if (propName !== "then" && propName !== "catch" && propName !== "finally")
       break;
 
     const chainCall = parent.getParent();
     if (!chainCall || !Node.isCallExpression(chainCall)) break;
 
-    if (propName === 'then') {
+    if (propName === "then") {
       isChained = true;
       if (chainCall.getArguments().length >= 2) {
         hasErrorHandler = true;
       }
-    } else if (propName === 'catch') {
+    } else if (propName === "catch") {
       isChained = true;
       hasErrorHandler = true;
     }
@@ -33,7 +33,7 @@ export function getPromiseChainInfo(call: Node): {
     current = chainCall;
   }
 
-  return {isChained, hasErrorHandler};
+  return { isChained, hasErrorHandler };
 }
 
 /** Check whether a node is inside a try block's body. */
@@ -59,7 +59,7 @@ export function returnsPromise(func: Node): boolean {
   if (Node.isFunctionDeclaration(func)) {
     if (func.isAsync()) return true;
     const rt = func.getReturnTypeNode()?.getText();
-    if (rt?.includes('Promise')) return true;
+    if (rt?.includes("Promise")) return true;
   }
   // Check for `new Promise(...)` in the body, skipping nested functions
   let found = false;
@@ -75,7 +75,7 @@ export function returnsPromise(func: Node): boolean {
     }
     if (
       Node.isNewExpression(node) &&
-      node.getExpression().getText() === 'Promise'
+      node.getExpression().getText() === "Promise"
     ) {
       found = true;
     }
@@ -107,20 +107,20 @@ export function getFunctionSignature(funcNode: Node): string {
   if (Node.isFunctionDeclaration(funcNode)) {
     const name = funcNode.getName();
     const params = funcNode.getParameters();
-    const paramNames = params.map(p => p.getName()).join(', ');
+    const paramNames = params.map((p) => p.getName()).join(", ");
     return `${name}(${paramNames})`;
   }
-  return '';
+  return "";
 }
 
 /** Filter out control flow markers (try, catch, finally, throw:) from path conditions */
 export function filterControlFlowConditions(conditions: string[]): string[] {
   return conditions.filter(
-    pc =>
-      !pc.startsWith('try') &&
-      !pc.startsWith('catch') &&
-      !pc.startsWith('finally') &&
-      !pc.startsWith('throw:'),
+    (pc) =>
+      !pc.startsWith("try") &&
+      !pc.startsWith("catch") &&
+      !pc.startsWith("finally") &&
+      !pc.startsWith("throw:"),
   );
 }
 

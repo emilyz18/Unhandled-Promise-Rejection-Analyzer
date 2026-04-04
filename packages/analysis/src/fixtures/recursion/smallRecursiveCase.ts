@@ -24,7 +24,6 @@ async function loadUserSafe(id: number): Promise<void> {
 async function main() {
   loadUserSafe(2);
   main();
-
 }
 
 main();

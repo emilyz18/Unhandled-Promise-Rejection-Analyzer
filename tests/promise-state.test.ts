@@ -1,20 +1,20 @@
-import {describe, it, expect} from 'vitest';
-import {analyzeSource} from '../packages/analysis/src/index.ts';
-import {findNode} from './helpers.ts';
+import { describe, it, expect } from "vitest";
+import { analyzeSource } from "../packages/analysis/src/index.ts";
+import { findNode } from "./helpers.ts";
 
-describe('promise state detection', () => {
-  it('marks non-promise calls as synchronous', () => {
+describe("promise state detection", () => {
+  it("marks non-promise calls as synchronous", () => {
     const code = `
       function sync() { return 1; }
       function main() { sync(); }
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'sync');
-    expect(node?.promiseState).toBe('synchronous');
+    const node = findNode(result, "sync");
+    expect(node?.promiseState).toBe("synchronous");
   });
 
-  it('marks awaited call inside try/catch as handled', () => {
+  it("marks awaited call inside try/catch as handled", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -25,11 +25,11 @@ describe('promise state detection', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
-    expect(node?.promiseState).toBe('handled');
+    const node = findNode(result, "fetchData");
+    expect(node?.promiseState).toBe("handled");
   });
 
-  it('marks awaited call without try/catch as unhandled', () => {
+  it("marks awaited call without try/catch as unhandled", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -38,11 +38,11 @@ describe('promise state detection', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
-    expect(node?.promiseState).toBe('unhandled');
+    const node = findNode(result, "fetchData");
+    expect(node?.promiseState).toBe("unhandled");
   });
 
-  it('marks non-awaited, non-chained promise call as unobserved', () => {
+  it("marks non-awaited, non-chained promise call as unobserved", () => {
     const code = `
       async function fetchData() { return 1; }
       function main() {
@@ -51,11 +51,11 @@ describe('promise state detection', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
-    expect(node?.promiseState).toBe('unobserved');
+    const node = findNode(result, "fetchData");
+    expect(node?.promiseState).toBe("unobserved");
   });
 
-  it('marks awaited call in nested try/catch as handled', () => {
+  it("marks awaited call in nested try/catch as handled", () => {
     const code = `
       async function fetchData() { return 1; }
       async function main() {
@@ -68,11 +68,11 @@ describe('promise state detection', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
-    expect(node?.promiseState).toBe('handled');
+    const node = findNode(result, "fetchData");
+    expect(node?.promiseState).toBe("handled");
   });
 
-  it('detects functions returning new Promise() as promise-returning', () => {
+  it("detects functions returning new Promise() as promise-returning", () => {
     const code = `
       function delayed(): Promise<void> {
         return new Promise((resolve) => resolve());
@@ -83,13 +83,13 @@ describe('promise state detection', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'delayed');
-    expect(node?.promiseState).toBe('unobserved');
+    const node = findNode(result, "delayed");
+    expect(node?.promiseState).toBe("unobserved");
   });
 });
 
-describe('promise chain detection', () => {
-  it('marks .then().catch() chain as handled', () => {
+describe("promise chain detection", () => {
+  it("marks .then().catch() chain as handled", () => {
     const code = `
       async function fetchData() { return 1; }
       function main() {
@@ -98,11 +98,11 @@ describe('promise chain detection', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
-    expect(node?.promiseState).toBe('handled');
+    const node = findNode(result, "fetchData");
+    expect(node?.promiseState).toBe("handled");
   });
 
-  it('marks .then() without .catch() as unhandled', () => {
+  it("marks .then() without .catch() as unhandled", () => {
     const code = `
       async function fetchData() { return 1; }
       function main() {
@@ -111,11 +111,11 @@ describe('promise chain detection', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
-    expect(node?.promiseState).toBe('unhandled');
+    const node = findNode(result, "fetchData");
+    expect(node?.promiseState).toBe("unhandled");
   });
 
-  it('marks .then() with two arguments as handled', () => {
+  it("marks .then() with two arguments as handled", () => {
     const code = `
       async function fetchData() { return 1; }
       function main() {
@@ -124,7 +124,7 @@ describe('promise chain detection', () => {
       main();
     `;
     const result = analyzeSource(code);
-    const node = findNode(result, 'fetchData');
-    expect(node?.promiseState).toBe('handled');
+    const node = findNode(result, "fetchData");
+    expect(node?.promiseState).toBe("handled");
   });
 });

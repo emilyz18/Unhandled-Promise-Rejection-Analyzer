@@ -1,15 +1,15 @@
 export type SymbolicLiteral = {
-  kind: 'literal';
+  kind: "literal";
   value: string | number | boolean | null | undefined;
 };
 
 export type SymbolicVariable = {
-  kind: 'variable';
+  kind: "variable";
   value: string; // symbol name
 };
 
 export type SymbolicExpression = {
-  kind: 'expr';
+  kind: "expr";
   value: {
     operator: string; // e.g., '+', '-', '*', '/', '&&', '||', '<function name>', etc.
     operands: SymbolicValue[];
@@ -17,12 +17,12 @@ export type SymbolicExpression = {
 };
 
 export type SymbolicObject = {
-  kind: 'object';
+  kind: "object";
   value: Record<string, SymbolicValue>; // object properties
 };
 
 export type SymbolicArray = {
-  kind: 'array';
+  kind: "array";
   value: SymbolicValue[]; // array items
 };
 

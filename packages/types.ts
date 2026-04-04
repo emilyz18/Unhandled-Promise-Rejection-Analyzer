@@ -5,15 +5,15 @@ export interface GraphNode {
   filePath: string;
   callLine?: number; // Line number where the function is called
   promiseState:
-    | 'synchronous'
-    | 'unobserved'
-    | 'rejected'
-    | 'handled'
-    | 'unhandled';
+    | "synchronous"
+    | "unobserved"
+    | "rejected"
+    | "handled"
+    | "unhandled";
   pathConditions: string[];
 
-    // Optional metadata
-  position?: {x: number; y: number};
+  // Optional metadata
+  position?: { x: number; y: number };
   ifCondition?: string;
   isEntryPoint?: boolean; // Whether this is an explicitly called entry point function
 }
@@ -24,8 +24,8 @@ export interface GraphEdge {
   target: string; // node id
   label?: string;
   line?: number;
-  observation?: 'observed' | 'unobserved';
-  handling?: 'handled' | 'unhandled' | 'n/a';
+  observation?: "observed" | "unobserved";
+  handling?: "handled" | "unhandled" | "n/a";
   isRecursive?: boolean; // Whether this edge represents a recursive call
 }
 

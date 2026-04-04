@@ -75,9 +75,9 @@ We explored several candidate analysis directions:
 
 async function fetchUser(id: number): Promise<string> {
   if (id <= 0) {
-    throw new Error('Invalid ID');
+    throw new Error("Invalid ID");
   }
-  return 'user_' + id;
+  return "user_" + id;
 }
 
 async function main() {
@@ -103,9 +103,9 @@ async function main() {
 // Simple async function with resolve/reject
 export async function fetchUser(id: number): Promise<string> {
   if (id <= 0) {
-    throw new Error('Invalid ID');
+    throw new Error("Invalid ID");
   }
-  return 'user_' + id;
+  return "user_" + id;
 }
 
 // --- Async/await: handled and unhandled ---
@@ -127,15 +127,15 @@ async function mainHandledUnhandled() {
 function mainPromiseSyntax() {
   // HANDLED: has catch handler
   fetchUser(1)
-    .then(id => {
+    .then((id) => {
       console.log(id);
     })
-    .catch(e => {
+    .catch((e) => {
       console.error(e);
     });
 
   // UNHANDLED: no catch handler
-  fetchUser(1).then(id => {
+  fetchUser(1).then((id) => {
     console.log(id);
   });
 }
@@ -153,10 +153,10 @@ async function mainUnresolvedAwait() {
 function mainUnresolvedThen() {
   // RESOLVED: promise has `.then()` handler
   fetchUser(1)
-    .then(id => {
+    .then((id) => {
       console.log(id);
     })
-    .catch(e => {
+    .catch((e) => {
       console.error(e);
     });
 
@@ -321,11 +321,12 @@ Participant B found **3/3 bugs in 2:02**. The red nodes immediately drew attenti
 The Promise Analyzer reduced debugging time by ~56% and substantially improved user confidence. The visualization was immediately interpretable, though refinements to color contrast, edge layout, labeling, and hover context would further close the gap between identifying a problem and understanding its root cause.
 
 RQ1: How easily can users debug problematic promises using our program?
-  - Overall, our users found our tool helpful. Without the promise analyzer, the user experienced significant difficulty debugging a program with promise issues, manually sifting back and forth through the code to understand what went wrong. On the other hand, using the analysis, our user expressed less frustration with the task because the program highlights likely issues along with their line numbers, allowing them to promptly pinpoint potential problematic promises. The user also raised some concerns regarding complete verification as the analysis is unable to handle certain edge cases, such as inline callback
+
+- Overall, our users found our tool helpful. Without the promise analyzer, the user experienced significant difficulty debugging a program with promise issues, manually sifting back and forth through the code to understand what went wrong. On the other hand, using the analysis, our user expressed less frustration with the task because the program highlights likely issues along with their line numbers, allowing them to promptly pinpoint potential problematic promises. The user also raised some concerns regarding complete verification as the analysis is unable to handle certain edge cases, such as inline callback
 
 RQ2: How interpretable is the visualization for users looking to fix problematic promises in their code?
-  - The visualization was easily digestible by our users. They were able to quickly make sense of the tree-like structure, which is second nature to computer science students and other programmers alike, to understand what and where a potential error was. Using the tool, they were much faster and confident at classifying a promise state. However, they noted that there was still room for improvement. Issues such as “tangled” call edges impeded the user’s ability to make out which function a call came from.
 
+- The visualization was easily digestible by our users. They were able to quickly make sense of the tree-like structure, which is second nature to computer science students and other programmers alike, to understand what and where a potential error was. Using the tool, they were much faster and confident at classifying a promise state. However, they noted that there was still room for improvement. Issues such as “tangled” call edges impeded the user’s ability to make out which function a call came from.
 
 ## Plans for Final Video (Possible Draft Version)
 
