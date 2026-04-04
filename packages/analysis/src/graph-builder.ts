@@ -152,7 +152,13 @@ export function expandFunction(
     const isRecursiveCall = visited.has(calleeName);
 
     // Normal parent -> child edge (solid)
-    const edgeMeta = computeEdgeMetadata(isPromise, isAwaited, isObserved, chain, promiseState);
+    const edgeMeta = computeEdgeMetadata(
+      isPromise,
+      isAwaited,
+      isObserved,
+      chain,
+      promiseState,
+    );
     ctx.edges.push({
       id: `e_${parentId}_${nodeId}`,
       source: parentId,
@@ -231,7 +237,11 @@ function computeEdgeMetadata(
   isObserved: boolean,
   chain: { isChained: boolean; hasErrorHandler: boolean },
   promiseState: GraphNode["promiseState"],
-): { label?: string; observation?: GraphEdge["observation"]; handling?: GraphEdge["handling"] } {
+): {
+  label?: string;
+  observation?: GraphEdge["observation"];
+  handling?: GraphEdge["handling"];
+} {
   if (!isPromise) {
     return { observation: "observed", handling: "n/a" };
   }
@@ -243,7 +253,11 @@ function computeEdgeMetadata(
     return { label: "await", observation: "observed", handling };
   }
   if (chain.hasErrorHandler) {
-    return { label: ".then/.catch", observation: "observed", handling: "handled" };
+    return {
+      label: ".then/.catch",
+      observation: "observed",
+      handling: "handled",
+    };
   }
   return { label: ".then", observation: "observed", handling: "unhandled" };
 }

@@ -205,7 +205,10 @@ function toFlowNodes(
     border: t.nodeNeutralBorder,
     color: t.nodeNeutralText,
   };
-  const stateStyles: Record<GraphNode["promiseState"], { background: string; border: string; color: string }> = {
+  const stateStyles: Record<
+    GraphNode["promiseState"],
+    { background: string; border: string; color: string }
+  > = {
     synchronous: neutralStyle,
     handled: neutralStyle,
     unhandled: {
@@ -563,11 +566,14 @@ function toFlowEdges(result: AnalysisResult, t: typeof tokens.light): Edge[] {
       target: e.target,
       label: e.label,
       labelStyle: e.label
-        ? { fontSize: 10, fontFamily: FONT_MONO, fill: edgeColor, fontWeight: 500 }
+        ? {
+            fontSize: 10,
+            fontFamily: FONT_MONO,
+            fill: edgeColor,
+            fontWeight: 500,
+          }
         : undefined,
-      labelBgStyle: e.label
-        ? { fill: t.bg, fillOpacity: 0.85 }
-        : undefined,
+      labelBgStyle: e.label ? { fill: t.bg, fillOpacity: 0.85 } : undefined,
       labelBgPadding: e.label ? ([4, 2] as [number, number]) : undefined,
       markerEnd: {
         type: "arrowclosed" as const,
@@ -787,41 +793,38 @@ function AppInner() {
 
   // ── Analyze ───────────────────────────────────────────────────────────
 
-  const analyze = useCallback(
-    async (source: string) => {
-      if (!source.trim()) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch("/api/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "text/plain" },
-          body: source,
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error ?? "Analysis failed");
+  const analyze = useCallback(async (source: string) => {
+    if (!source.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: source,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Analysis failed");
 
-        const layoutedResult = layoutGraph(json);
-        setResult(layoutedResult);
+      const layoutedResult = layoutGraph(json);
+      setResult(layoutedResult);
 
-        // Find entry point nodes (explicitly called functions)
-        const entryPoints = layoutedResult.nodes
-          .filter((n) => n.isEntryPoint)
-          .sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0));
+      // Find entry point nodes (explicitly called functions)
+      const entryPoints = layoutedResult.nodes
+        .filter((n) => n.isEntryPoint)
+        .sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0));
 
-        // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
-        const defaultFunction = entryPoints[0]?.baseFunctionName || null;
-        setSelectedFunctionName(defaultFunction);
-        pendingFitRef.current = true;
-        setEditorOpen(false);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
+      // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
+      const defaultFunction = entryPoints[0]?.baseFunctionName || null;
+      setSelectedFunctionName(defaultFunction);
+      pendingFitRef.current = true;
+      setEditorOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   return (
     <div className="app-container" style={{ background: t.bg }}>
@@ -972,63 +975,66 @@ function AppInner() {
               />
             </Panel>
           )}
-          {result && (stats.unhandled > 0 || stats.unobserved > 0 || stats.rejected > 0) && (
-            <Panel position="bottom-right">
-              <div
-                style={{
-                  display: "flex",
-                  gap: 6,
-                  padding: "5px 10px",
-                  background: t.panelBg,
-                  border: `1px solid ${t.border}`,
-                  borderRadius: 6,
-                  fontFamily: FONT_MONO,
-                  fontSize: 11,
-                  flexWrap: "wrap",
-                }}
-              >
-                {stats.unhandled > 0 && (
-                  <span
-                    style={{
-                      padding: "2px 8px",
-                      borderRadius: 4,
-                      background: t.nodeUnhandledBg,
-                      border: `1px solid ${t.nodeUnhandledBorder}`,
-                      color: t.nodeUnhandledText,
-                    }}
-                  >
-                    {stats.unhandled} unhandled
-                  </span>
-                )}
-                {stats.unobserved > 0 && (
-                  <span
-                    style={{
-                      padding: "2px 8px",
-                      borderRadius: 4,
-                      background: t.nodeUnobservedBg,
-                      border: `1px solid ${t.nodeUnobservedBorder}`,
-                      color: t.nodeUnobservedText,
-                    }}
-                  >
-                    {stats.unobserved} unobserved
-                  </span>
-                )}
-                {stats.rejected > 0 && (
-                  <span
-                    style={{
-                      padding: "2px 8px",
-                      borderRadius: 4,
-                      background: t.nodeRejectedBg,
-                      border: `1px solid ${t.nodeRejectedBorder}`,
-                      color: t.nodeRejectedText,
-                    }}
-                  >
-                    {stats.rejected} rejected
-                  </span>
-                )}
-              </div>
-            </Panel>
-          )}
+          {result &&
+            (stats.unhandled > 0 ||
+              stats.unobserved > 0 ||
+              stats.rejected > 0) && (
+              <Panel position="bottom-right">
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 6,
+                    padding: "5px 10px",
+                    background: t.panelBg,
+                    border: `1px solid ${t.border}`,
+                    borderRadius: 6,
+                    fontFamily: FONT_MONO,
+                    fontSize: 11,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {stats.unhandled > 0 && (
+                    <span
+                      style={{
+                        padding: "2px 8px",
+                        borderRadius: 4,
+                        background: t.nodeUnhandledBg,
+                        border: `1px solid ${t.nodeUnhandledBorder}`,
+                        color: t.nodeUnhandledText,
+                      }}
+                    >
+                      {stats.unhandled} unhandled
+                    </span>
+                  )}
+                  {stats.unobserved > 0 && (
+                    <span
+                      style={{
+                        padding: "2px 8px",
+                        borderRadius: 4,
+                        background: t.nodeUnobservedBg,
+                        border: `1px solid ${t.nodeUnobservedBorder}`,
+                        color: t.nodeUnobservedText,
+                      }}
+                    >
+                      {stats.unobserved} unobserved
+                    </span>
+                  )}
+                  {stats.rejected > 0 && (
+                    <span
+                      style={{
+                        padding: "2px 8px",
+                        borderRadius: 4,
+                        background: t.nodeRejectedBg,
+                        border: `1px solid ${t.nodeRejectedBorder}`,
+                        color: t.nodeRejectedText,
+                      }}
+                    >
+                      {stats.rejected} rejected
+                    </span>
+                  )}
+                </div>
+              </Panel>
+            )}
         </ReactFlow>
 
         {!result && (
