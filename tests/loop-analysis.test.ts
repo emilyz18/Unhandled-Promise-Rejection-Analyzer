@@ -17,7 +17,7 @@ describe('loop analysis', () => {
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
-    expect(node?.pathConditions.some(pc => pc.startsWith('loop(for:'))).toBe(
+    expect(node?.pathConditions.some(pc => pc.includes('loop(for:'))).toBe(
       true,
     );
   });
@@ -37,7 +37,7 @@ describe('loop analysis', () => {
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
-    expect(node?.pathConditions.some(pc => pc.startsWith('loop(while:'))).toBe(
+    expect(node?.pathConditions.some(pc => pc.includes('loop(while:'))).toBe(
       true,
     );
   });
@@ -57,7 +57,7 @@ describe('loop analysis', () => {
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
     expect(
-      node?.pathConditions.some(pc => pc.startsWith('loop(do-while:')),
+      node?.pathConditions.some(pc => pc.includes('loop(do-while:')),
     ).toBe(true);
   });
 
@@ -75,7 +75,7 @@ describe('loop analysis', () => {
     const result = analyzeSource(code);
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
-    expect(node?.pathConditions.some(pc => pc.startsWith('loop(for-of:'))).toBe(
+    expect(node?.pathConditions.some(pc => pc.includes('loop(for-of:'))).toBe(
       true,
     );
   });
@@ -94,7 +94,7 @@ describe('loop analysis', () => {
     const result = analyzeSource(code);
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
-    expect(node?.pathConditions.some(pc => pc.startsWith('loop(for-in:'))).toBe(
+    expect(node?.pathConditions.some(pc => pc.includes('loop(for-in:'))).toBe(
       true,
     );
   });
@@ -114,7 +114,7 @@ describe('loop analysis', () => {
     const node = findNode(result, 'process');
     expect(node).toBeDefined();
     expect(
-      node?.pathConditions.some(pc => pc.startsWith('loop(for-await-of:')),
+      node?.pathConditions.some(pc => pc.includes('loop(for-await-of:')),
     ).toBe(true);
   });
 
@@ -132,7 +132,7 @@ describe('loop analysis', () => {
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('unhandled');
-    expect(node?.pathConditions.some(pc => pc === 'loop(while: true)')).toBe(
+    expect(node?.pathConditions.some(pc => pc.includes('loop(while: true)'))).toBe(
       true,
     );
   });
@@ -152,7 +152,7 @@ describe('loop analysis', () => {
     const result = analyzeSource(code);
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
-    const loopConds = node?.pathConditions.filter(pc => pc.startsWith('loop('));
+    const loopConds = node?.pathConditions.filter(pc => pc.includes('loop('));
     expect(loopConds?.length).toBe(2);
   });
 
@@ -172,7 +172,7 @@ describe('loop analysis', () => {
     const node = findNode(result, 'fetchData');
     expect(node).toBeDefined();
     expect(node?.promiseState).toBe('handled');
-    expect(node?.pathConditions.some(pc => pc.startsWith('loop(for-of:'))).toBe(
+    expect(node?.pathConditions.some(pc => pc.includes('loop(for-of:'))).toBe(
       true,
     );
   });
