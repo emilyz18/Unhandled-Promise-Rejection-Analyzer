@@ -54,15 +54,15 @@ const light: ThemeTokens = {
   nodeNeutralBg: '#f9fafb',
   nodeNeutralBorder: '#9ca3af',
   nodeNeutralText: '#111827',
-  nodeUnhandledBg: '#FCEBEB',
-  nodeUnhandledBorder: '#A32D2D',
-  nodeUnhandledText: '#501313',
-  nodeUnobservedBg: '#FAEEDA',
-  nodeUnobservedBorder: '#BA7517',
-  nodeUnobservedText: '#412402',
-  nodeRejectedBg: '#FED1D1',
-  nodeRejectedBorder: '#DC2626',
-  nodeRejectedText: '#7F1D1D',
+  nodeUnhandledBg: '#FFF7ED',
+  nodeUnhandledBorder: '#EA580C',
+  nodeUnhandledText: '#9A3412',
+  nodeUnobservedBg: '#FEE2E2',
+  nodeUnobservedBorder: '#DC2626',
+  nodeUnobservedText: '#991B1B',
+  nodeRejectedBg: '#F3E8FF',
+  nodeRejectedBorder: '#9333EA',
+  nodeRejectedText: '#6B21A8',
 };
 
 const dark: ThemeTokens = {
@@ -84,17 +84,15 @@ const dark: ThemeTokens = {
   nodeNeutralBg: '#1e2028',
   nodeNeutralBorder: '#4b5563',
   nodeNeutralText: '#e5e7eb',
-  // Unhandled: plum / rose (cooler hue, distinct from rejected’s warm red on dark UI).
-  nodeUnhandledBg: '#281620',
-  nodeUnhandledBorder: '#DB2777',
-  nodeUnhandledText: '#F9A8D4',
-  nodeUnobservedBg: '#3b2a0a',
-  nodeUnobservedBorder: '#BA7517',
-  nodeUnobservedText: '#FCD34D',
-  // Rejected: warm red wash + bright border.
-  nodeRejectedBg: '#3f1818',
-  nodeRejectedBorder: '#F87171',
-  nodeRejectedText: '#FECACA',
+  nodeUnhandledBg: '#3d2810',
+  nodeUnhandledBorder: '#FB923C',
+  nodeUnhandledText: '#FDBA74',
+  nodeUnobservedBg: '#3f1818',
+  nodeUnobservedBorder: '#F87171',
+  nodeUnobservedText: '#FECACA',
+  nodeRejectedBg: '#2d1a3d',
+  nodeRejectedBorder: '#C084FC',
+  nodeRejectedText: '#E9D5FF',
 };
 
 export const tokens: Record<Theme, ThemeTokens> = {light, dark};
