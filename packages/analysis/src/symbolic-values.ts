@@ -55,6 +55,7 @@ export function cloneState(
     copied.set(k, cloneSymbolicValue(v));
   }
   return {
+    func: state.func,
     line: state.line,
     variables: copied,
     pathConditions: [...state.pathConditions],
