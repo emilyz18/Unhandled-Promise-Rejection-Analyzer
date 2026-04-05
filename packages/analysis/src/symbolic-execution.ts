@@ -151,13 +151,11 @@ function processStatements(
 
   if (Node.isTryStatement(container)) {
     const tryState = cloneState(clonedState);
-    tryState.pathConditions.push(formatPathCondition(tryState.func, tryState.line, 'try'));
     processStatements(container.getTryBlock(), tryState, executor);
 
     const catchClause = container.getCatchClause();
     if (catchClause) {
       const catchState = cloneState(clonedState);
-      catchState.pathConditions.push(formatPathCondition(catchState.func, catchState.line, 'catch'));
       const variableDecl = catchClause.getVariableDeclaration();
       if (variableDecl) {
         catchState.variables.set(
