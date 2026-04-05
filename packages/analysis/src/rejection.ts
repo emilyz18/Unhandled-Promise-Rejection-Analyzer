@@ -2,8 +2,8 @@ import { SyntaxKind, Node } from "ts-morph";
 import {
   filterControlFlowConditions,
   isInNestedFunction,
-} from "./ast-helpers.ts";
-import { symbolicExecution } from "./symbolic-execution.ts";
+} from './ast-helpers.ts';
+import {formatPathCondition, symbolicExecution} from './symbolic-execution.ts';
 
 export interface RejectionPath {
   rejectionType: "throw" | "reject";
@@ -25,6 +25,7 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
       const throwLine = throwStmt.getStartLineNumber();
       if (!firstThrowLine) firstThrowLine = throwLine;
       const conditions = findRejectionPathConditions(
+        func,
         throwStmt,
         throwLine,
         executor,
@@ -55,6 +56,7 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
         const rejectLine = rejectCall.getStartLineNumber();
         if (!firstRejectLine) firstRejectLine = rejectLine;
         const conditions = findRejectionPathConditions(
+          func,
           rejectCall,
           rejectLine,
           executor,
@@ -71,6 +73,7 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
         const throwLine = throwStmt.getStartLineNumber();
         if (!firstThrowLine) firstThrowLine = throwLine;
         const conditions = findRejectionPathConditions(
+          func,
           throwStmt,
           throwLine,
           executor,
@@ -105,13 +108,14 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
 
 /** Find path conditions leading to a rejection, trying if-statement extraction first. */
 function findRejectionPathConditions(
+  functionNode: Node,
   rejectionNode: Node,
   rejectionLine: number,
   executor: ReturnType<typeof symbolicExecution>,
 ): string[] {
   const ifCondition = extractIfConditionForRejection(rejectionNode);
   if (ifCondition) {
-    return [ifCondition];
+    return [formatPathCondition(getFunctionName(functionNode), rejectionNode.getStartLineNumber(), ifCondition)];
   }
 
   let bestState = executor.states[0];
@@ -130,6 +134,12 @@ function findRejectionPathConditions(
   }
 
   return [];
+}
+
+/** Get a function name from a Node. */
+function getFunctionName(node: Node): string {
+  const func = node.getFirstChildByKind(SyntaxKind.Identifier);
+  return func?.getText() ?? 'anonymous';
 }
 
 /** Extract the condition from an if statement that contains a rejection statement. */

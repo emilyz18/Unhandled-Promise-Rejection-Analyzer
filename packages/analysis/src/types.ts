@@ -34,6 +34,7 @@ export type SymbolicValue =
   | SymbolicArray;
 
 export interface SymbolicExecutionState {
+  func: string; // function name
   line: number;
   variables: Map<string, SymbolicValue>; // variable name → symbolic value
   pathConditions: string[];

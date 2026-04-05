@@ -295,8 +295,14 @@ function toFlowNodes(
 
   for (const n of result.nodes) {
     const lines: string[] = [n.functionName];
+
     if (n.callLine) lines.push(`Line: ${n.callLine}`);
-    if (n.pathConditions.length) lines.push(`${n.pathConditions.join(", ")}`);
+    if (n.ifCondition) lines.push(n.ifCondition);
+
+    if (n.pathConditions.length) {
+      lines.push(`Path conditions: ${n.pathConditions.join(', ')}`);
+    }
+      
     if (nodesWithHiddenRejections?.has(n.id)) {
       lines.push("\u26A0 may reject (click to show)");
     } else if (rejectionParentIds?.has(n.id)) {
