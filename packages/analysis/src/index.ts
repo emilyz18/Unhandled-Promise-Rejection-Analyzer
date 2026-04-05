@@ -48,6 +48,17 @@ export function analyzeSource(
     }
   }
 
+  // Collect arrow functions from variable declarations (const name = async () => { ... })
+  for (const varDecl of sourceFile.getVariableDeclarations()) {
+    const name = varDecl.getName();
+    const initializer = varDecl.getInitializer();
+    
+    // Check if the initializer is an arrow function
+    if (name && initializer && Node.isArrowFunction(initializer)) {
+      funcMap.set(name, initializer);
+    }
+  }
+
   // Precompute rejection info for all functions
   const rejectionInfoByFunc = new Map<
     string,

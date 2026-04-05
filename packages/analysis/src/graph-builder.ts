@@ -211,11 +211,26 @@ export function expandFunction(
 
     // If recursive, add a back-edge from child to the closest parent node in the call stack (blue dotted)
     if (isRecursiveCall) {
-      const calleeSignature = getFunctionSignature(calleeFunc) || resolvedCalleeName;
-      // search backwards from call stack to find the closest ancestor node that matches this function
+      // Build the baseFunctionName that would have been used for this call
+      let calleeBaseFunctionName: string;
+      if (resolvedCalleeName.includes('.')) {
+        // Method call: use qualified name with parameters
+        const signature = getFunctionSignature(calleeFunc);
+        if (signature) {
+          const params = signature.substring(signature.indexOf('('));
+          calleeBaseFunctionName = `${resolvedCalleeName}${params}`;
+        } else {
+          calleeBaseFunctionName = `${resolvedCalleeName}()`;
+        }
+      } else {
+        // Top-level function: use signature as-is
+        calleeBaseFunctionName = getFunctionSignature(calleeFunc) || resolvedCalleeName;
+      }
+      
+      // Search backwards from call stack to find the closest ancestor node that matches this function
       let recursiveTargetId: string | null = null;
       for (let i = callStack.length - 1; i >= 0; i--) {
-        if (callStack[i].functionName === calleeSignature) {
+        if (callStack[i].functionName === calleeBaseFunctionName) {
           recursiveTargetId = callStack[i].nodeId;
           break;
         }
@@ -253,7 +268,7 @@ export function expandFunction(
       pathVisited.add(resolvedCalleeName);
       const newCallStack = [
         ...callStack,
-        { functionName: getFunctionSignature(calleeFunc) || resolvedCalleeName, nodeId },
+        { functionName: baseFunctionName, nodeId },
       ];
       expandFunction(
         ctx,

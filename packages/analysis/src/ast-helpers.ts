@@ -56,8 +56,13 @@ export function isInsideTryBlock(node: Node): boolean {
 
 /** Check if a function returns a Promise (async or explicit return type). */
 export function returnsPromise(func: Node): boolean {
-  // Check if it's an async function or method
-  if (Node.isFunctionDeclaration(func) || Node.isMethodDeclaration(func)) {
+  // Check if it's an async function, method, arrow function, or function expression
+  if (
+    Node.isFunctionDeclaration(func) ||
+    Node.isMethodDeclaration(func) ||
+    Node.isArrowFunction(func) ||
+    Node.isFunctionExpression(func)
+  ) {
     if (func.isAsync()) return true;
     const rt = func.getReturnTypeNode()?.getText();
     if (rt?.includes("Promise")) return true;
@@ -117,6 +122,18 @@ export function getFunctionSignature(funcNode: Node): string {
     name = funcNode.getName();
     params = funcNode.getParameters();
   } else if (Node.isMethodDeclaration(funcNode)) {
+    name = funcNode.getName();
+    params = funcNode.getParameters();
+  } else if (Node.isArrowFunction(funcNode)) {
+    // For arrow functions, try to get the name from the variable declaration
+    // const name = () => { ... }
+    const parent = funcNode.getParent();
+    if (parent && Node.isVariableDeclaration(parent)) {
+      name = parent.getName();
+    }
+    params = funcNode.getParameters();
+  } else if (Node.isFunctionExpression(funcNode)) {
+    // Function expressions might be named or unnamed
     name = funcNode.getName();
     params = funcNode.getParameters();
   }
