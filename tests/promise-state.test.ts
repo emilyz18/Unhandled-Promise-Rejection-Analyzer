@@ -16,7 +16,7 @@ describe("promise state detection", () => {
 
   it("marks awaited call inside try/catch as handled", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         try {
           await fetchData();
@@ -31,7 +31,7 @@ describe("promise state detection", () => {
 
   it("marks awaited call without try/catch as unhandled", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         await fetchData();
       }
@@ -44,7 +44,7 @@ describe("promise state detection", () => {
 
   it("marks non-awaited, non-chained promise call as unobserved", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function main() {
         fetchData();
       }
@@ -57,7 +57,7 @@ describe("promise state detection", () => {
 
   it("marks awaited call in nested try/catch as handled", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         try {
           try {
@@ -74,8 +74,11 @@ describe("promise state detection", () => {
 
   it("detects functions returning new Promise() as promise-returning", () => {
     const code = `
-      function delayed(): Promise<void> {
-        return new Promise((resolve) => resolve());
+      function delayed(ok: boolean): Promise<void> {
+        return new Promise((resolve, reject) => {
+          if (!ok) reject(new Error("fail"));
+          else resolve();
+        });
       }
       function main() {
         delayed();
@@ -91,7 +94,7 @@ describe("promise state detection", () => {
 describe("promise chain detection", () => {
   it("marks .then().catch() chain as handled", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function main() {
         fetchData().then(r => r).catch(e => e);
       }
@@ -104,7 +107,7 @@ describe("promise chain detection", () => {
 
   it("marks .then() without .catch() as unhandled", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function main() {
         fetchData().then(r => r);
       }
@@ -117,7 +120,7 @@ describe("promise chain detection", () => {
 
   it("marks .then() with two arguments as handled", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       function main() {
         fetchData().then(r => r, e => e);
       }

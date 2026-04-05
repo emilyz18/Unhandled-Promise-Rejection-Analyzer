@@ -70,7 +70,7 @@ describe("graph construction", () => {
 
   it("creates separate nodes for multiple calls to the same function", () => {
     const code = `
-      async function fetchData() { return 1; }
+      async function fetchData(x: number) { if (x < 0) throw new Error("fail"); return 1; }
       async function main() {
         try { await fetchData(); } catch {}
         await fetchData();
