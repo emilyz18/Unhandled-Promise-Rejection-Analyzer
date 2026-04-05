@@ -195,6 +195,7 @@ const FIT_VIEW_MAX_ZOOM = 1.0; // Prevent excessive zoom for shallow trees
 const GRID_GAP = 20;
 const NODE_LABEL_PADDING = 4;
 const NODE_LABEL_MIN_WIDTH = 18;
+const NODE_LABEL_MAX_WIDTH = 42; // Maximum width in characters to prevent excessively wide nodes
 const FONT_MONO = "monospace";
 const tsExtensions = [javascript({ typescript: true, jsx: true })];
 
@@ -310,10 +311,24 @@ function toFlowNodes(
     }
 
     const maxLineChars = Math.max(...lines.map((l) => l.length));
-    const widthCh = Math.max(
-      maxLineChars + NODE_LABEL_PADDING,
-      NODE_LABEL_MIN_WIDTH,
+    const widthCh = Math.min(
+      Math.max(
+        maxLineChars + NODE_LABEL_PADDING,
+        NODE_LABEL_MIN_WIDTH,
+      ),
+      NODE_LABEL_MAX_WIDTH,
     );
+
+    // Now add separator line if we have path conditions, using the calculated width
+    if (n.pathConditions.length) {
+      const separatorLength = Math.max(widthCh - NODE_LABEL_PADDING, 1);
+      lines.splice(
+        lines.indexOf(`Path conditions: ${n.pathConditions.join(', ')}`),
+        0,
+        "─".repeat(separatorLength),
+      );
+    }
+
     nodeMeta.set(n.id, { lines, widthCh });
   }
 
@@ -599,6 +614,7 @@ function toFlowNodes(
         fontSize: 11,
         whiteSpace: "pre-wrap" as const,
         width: `${meta.widthCh}ch`,
+        maxWidth: `${NODE_LABEL_MAX_WIDTH}ch`,
         lineHeight: 1.5,
         cursor: isClickable ? "pointer" : undefined,
       },
