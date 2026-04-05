@@ -21,14 +21,9 @@ export function analyzeSource(
 
   // Collect all function declarations by name
   const funcMap = new Map<string, Node>();
+  const methodNames = new Set<string>();
   
-  // Collect top-level functions
-  for (const func of sourceFile.getFunctions()) {
-    const name = func.getName();
-    if (name) funcMap.set(name, func);
-  }
-
-  // Collect class methods as ClassName.methodName
+  // Collect class methods first as ClassName.methodName
   for (const classDecl of sourceFile.getClasses()) {
     const className = classDecl.getName();
     for (const method of classDecl.getMethods()) {
@@ -36,7 +31,16 @@ export function analyzeSource(
       if (methodName && className) {
         const qualifiedName = `${className}.${methodName}`;
         funcMap.set(qualifiedName, method);
+        methodNames.add(methodName); // Track which names are methods
       }
+    }
+  }
+
+  // Collect top-level functions (skip any that are already methods)
+  for (const func of sourceFile.getFunctions()) {
+    const name = func.getName();
+    if (name && !methodNames.has(name)) {
+      funcMap.set(name, func);
     }
   }
 

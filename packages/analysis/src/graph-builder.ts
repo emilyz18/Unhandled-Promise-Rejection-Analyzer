@@ -162,11 +162,26 @@ export function expandFunction(
     }
 
     const callDisplayName = getDisplayNameWithQualifier(resolvedCalleeName, args);
+    const signature = getFunctionSignature(calleeFunc);
+    
+    // For baseFunctionName, use the qualified name with parameters
+    let baseFunctionName: string;
+    if (signature && resolvedCalleeName.includes('.')) {
+      // Method call: use qualified name with parameters from signature
+      const params = signature.substring(signature.indexOf('('));
+      baseFunctionName = `${resolvedCalleeName}${params}`;
+    } else if (signature) {
+      // Top-level function: use signature as-is
+      baseFunctionName = signature;
+    } else {
+      // Fallback: use resolved name
+      baseFunctionName = resolvedCalleeName;
+    }
 
     ctx.nodes.push({
       id: nodeId,
       functionName: callDisplayName,
-      baseFunctionName: getFunctionSignature(calleeFunc) || resolvedCalleeName,
+      baseFunctionName,
       filePath: ctx.fileName,
       callLine: line,
       promiseState,
@@ -302,19 +317,29 @@ export function resolveMethodName( // get the class name for a method
     return calleeName;
   }
 
+  // Extract the method name from property access expressions like "service.run" or "obj.method"
+  // We want the rightmost part after the last dot
+  let methodName = calleeName;
+  if (calleeName.includes('.')) {
+    const parts = calleeName.split('.');
+    methodName = parts[parts.length - 1];
+  }
+
   // Try to find a matching qualified method name (*.methodName)
   for (const [key] of funcMap) {
     if (key.includes('.')) {
       const parts = key.split('.');
       const methodPart = parts[parts.length - 1];
-      if (methodPart === calleeName) {
+      if (methodPart === methodName) {
         return key;
       }
     }
   }
 
-  // Not found as qualified, return unqualified name (might be a top-level function)
-  return calleeName;
+  // Not found as qualified, return the full calleeName or just the method name
+  // If it looks like property access, return just the method name
+  // Otherwise return the full calleeName (might be a top-level function)
+  return calleeName.includes('.') ? methodName : calleeName;
 }
 
 function getDisplayNameWithQualifier(qualifiedName: string, args: string): string {
