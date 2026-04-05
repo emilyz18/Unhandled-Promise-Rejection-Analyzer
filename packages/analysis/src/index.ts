@@ -24,9 +24,13 @@ export function analyzeSource(
   const methodNames = new Set<string>();
   
   // Collect class methods first as ClassName.methodName
+  // Skip abstract methods since they have no actual implementation
   for (const classDecl of sourceFile.getClasses()) {
     const className = classDecl.getName();
     for (const method of classDecl.getMethods()) {
+      // Skip abstract methods - only collect concrete implementations
+      if (method.isAbstract()) continue;
+      
       const methodName = method.getName();
       if (methodName && className) {
         const qualifiedName = `${className}.${methodName}`;
