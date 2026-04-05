@@ -56,7 +56,8 @@ export function isInsideTryBlock(node: Node): boolean {
 
 /** Check if a function returns a Promise (async or explicit return type). */
 export function returnsPromise(func: Node): boolean {
-  if (Node.isFunctionDeclaration(func)) {
+  // Check if it's an async function or method
+  if (Node.isFunctionDeclaration(func) || Node.isMethodDeclaration(func)) {
     if (func.isAsync()) return true;
     const rt = func.getReturnTypeNode()?.getText();
     if (rt?.includes("Promise")) return true;
