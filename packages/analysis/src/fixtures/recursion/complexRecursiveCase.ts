@@ -101,4 +101,4 @@ async function main2() {
   paymentStatus(20); // normal
 }
 
-main2();
+loadCartForCheckout(2);

@@ -611,11 +611,30 @@ export function pruneSafeNodes(
   }
 
   // Remove nodes and their dangling edges
-  nodes.splice(0, nodes.length, ...nodes.filter((n) => !nodesToRemove.has(n.id)));
+  // Also remove any rejection nodes whose parent was removed (orphaned rejections)
+  const remainingNodeIds = new Set(nodes.map(n => n.id).filter(id => !nodesToRemove.has(id)));
+  const orphanedRejectionIds = new Set<string>();
+  
+  // Find rejection nodes whose parent (sourceNodeId) is being removed
+  for (const rejectionNode of nodes.filter(n => n.isRejection)) {
+    // Rejection node IDs are in format: outcome_${sourceNodeId}_line${line}
+    const match = rejectionNode.id.match(/^outcome_(.+)_line\d+$/);
+    if (match) {
+      const parentNodeId = match[1];
+      if (nodesToRemove.has(parentNodeId)) {
+        orphanedRejectionIds.add(rejectionNode.id);
+      }
+    }
+  }
+  
+  // Combine pruned nodes with orphaned rejections
+  const allNodesToRemove = new Set([...nodesToRemove, ...orphanedRejectionIds]);
+  
+  nodes.splice(0, nodes.length, ...nodes.filter((n) => !allNodesToRemove.has(n.id)));
   edges.splice(
     0,
     edges.length,
-    ...edges.filter((e) => !nodesToRemove.has(e.source) && !nodesToRemove.has(e.target)),
+    ...edges.filter((e) => !allNodesToRemove.has(e.source) && !allNodesToRemove.has(e.target)),
   );
 }
 

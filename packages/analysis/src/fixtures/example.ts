@@ -91,7 +91,7 @@ async function main() {
   // UNOBSERVED
   loadUserProfile(7);
 
-  // normal function call
+  // sync function call
   let y = 2;
   if (y > 1) {
     notifyUser(1, "Your session is expiring");
