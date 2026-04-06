@@ -33,13 +33,11 @@ export type SymbolicValue =
   | SymbolicObject
   | SymbolicArray;
 
-export type PathCondition = string;
-
 export interface SymbolicExecutionState {
   func: string; // function name
   line: number;
   variables: Map<string, SymbolicValue>; // variable name → symbolic value
-  pathConditions: PathCondition[];
+  pathConditions: string[];
 }
 
 export interface SymbolicExecutor {

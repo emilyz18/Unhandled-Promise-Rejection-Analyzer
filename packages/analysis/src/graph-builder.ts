@@ -53,10 +53,27 @@ export function createRootNode(
     stateAtCall?.pathConditions ?? [],
   );
 
+  // For baseFunctionName, use the qualified name for methods or the signature for top-level functions
+  let baseFunctionName: string;
+  if (funcName.includes('.')) {
+    // It's a method - extract params from signature and add to qualified name
+    const signature = getFunctionSignature(func);
+    if (signature) {
+      const methodName = signature.split('(')[0];
+      const params = signature.substring(methodName.length); // e.g., "()" or "(id)"
+      baseFunctionName = `${funcName}${params}`;
+    } else {
+      baseFunctionName = `${funcName}()`;
+    }
+  } else {
+    // It's a top-level function - use signature or name
+    baseFunctionName = getFunctionSignature(func) || funcName;
+  }
+
   const node: GraphNode = {
     id: rootId,
     functionName: displayName,
-    baseFunctionName: getFunctionSignature(func) || funcName,
+    baseFunctionName: baseFunctionName,
     filePath: ctx.fileName,
     callLine,
     promiseState: "neutral",
@@ -104,9 +121,11 @@ export function expandFunction(
     if (!Node.isCallExpression(call)) continue;
 
     const calleeName = call.getExpression().getText();
-    if (!ctx.funcMap.has(calleeName)) continue;
+    const resolvedCalleeName = resolveMethodName(ctx.funcMap, calleeName);
+    
+    if (!ctx.funcMap.has(resolvedCalleeName)) continue;
 
-    const calleeFunc = ctx.funcMap.get(calleeName)!;
+    const calleeFunc = ctx.funcMap.get(resolvedCalleeName)!;
     const nodeId = nextId(ctx);
     const line = call.getStartLineNumber();
     const args = call
@@ -142,10 +161,27 @@ export function expandFunction(
       promiseState = chain.hasErrorHandler ? "handled" : "unhandled";
     }
 
+    const callDisplayName = getDisplayNameWithQualifier(resolvedCalleeName, args);
+    const signature = getFunctionSignature(calleeFunc);
+    
+    // For baseFunctionName, use the qualified name with parameters
+    let baseFunctionName: string;
+    if (signature && resolvedCalleeName.includes('.')) {
+      // Method call: use qualified name with parameters from signature
+      const params = signature.substring(signature.indexOf('('));
+      baseFunctionName = `${resolvedCalleeName}${params}`;
+    } else if (signature) {
+      // Top-level function: use signature as-is
+      baseFunctionName = signature;
+    } else {
+      // Fallback: use resolved name
+      baseFunctionName = resolvedCalleeName;
+    }
+
     ctx.nodes.push({
       id: nodeId,
-      functionName: args ? `${calleeName}(${args})` : `${calleeName}()`,
-      baseFunctionName: getFunctionSignature(calleeFunc) || calleeName,
+      functionName: callDisplayName,
+      baseFunctionName,
       filePath: ctx.fileName,
       callLine: line,
       promiseState,
@@ -153,7 +189,7 @@ export function expandFunction(
     });
 
     // Check if this is a recursive call before creating the edge
-    const isRecursiveCall = visited.has(calleeName);
+    const isRecursiveCall = visited.has(resolvedCalleeName);
 
     // Normal parent -> child edge (solid)
     const edgeMeta = computeEdgeMetadata(
@@ -175,11 +211,26 @@ export function expandFunction(
 
     // If recursive, add a back-edge from child to the closest parent node in the call stack (blue dotted)
     if (isRecursiveCall) {
-      const calleeSignature = getFunctionSignature(calleeFunc) || calleeName;
-      // search backwards from call stack to find the closest ancestor node that matches this function
+      // Build the baseFunctionName that would have been used for this call
+      let calleeBaseFunctionName: string;
+      if (resolvedCalleeName.includes('.')) {
+        // Method call: use qualified name with parameters
+        const signature = getFunctionSignature(calleeFunc);
+        if (signature) {
+          const params = signature.substring(signature.indexOf('('));
+          calleeBaseFunctionName = `${resolvedCalleeName}${params}`;
+        } else {
+          calleeBaseFunctionName = `${resolvedCalleeName}()`;
+        }
+      } else {
+        // Top-level function: use signature as-is
+        calleeBaseFunctionName = getFunctionSignature(calleeFunc) || resolvedCalleeName;
+      }
+      
+      // Search backwards from call stack to find the closest ancestor node that matches this function
       let recursiveTargetId: string | null = null;
       for (let i = callStack.length - 1; i >= 0; i--) {
-        if (callStack[i].functionName === calleeSignature) {
+        if (callStack[i].functionName === calleeBaseFunctionName) {
           recursiveTargetId = callStack[i].nodeId;
           break;
         }
@@ -197,14 +248,14 @@ export function expandFunction(
     }
 
     // Attach rejection nodes if this function can reject
-    const rejectionPaths = ctx.rejectionInfoByFunc.get(calleeName);
+    const rejectionPaths = ctx.rejectionInfoByFunc.get(resolvedCalleeName);
     if (rejectionPaths && rejectionPaths.length > 0) {
       for (const rejectionPath of rejectionPaths) {
         createRejectionNode(
           ctx,
           nodeId,
           rootId,
-          calleeName,
+          resolvedCalleeName,
           rejectionPath,
           pathConds,
         );
@@ -214,13 +265,10 @@ export function expandFunction(
     // Recurse into callee if not already on this path (cycle prevention)
     if (!isRecursiveCall) {
       const pathVisited = new Set(visited);
-      pathVisited.add(calleeName);
+      pathVisited.add(resolvedCalleeName);
       const newCallStack = [
         ...callStack,
-        {
-          functionName: getFunctionSignature(calleeFunc) || calleeName,
-          nodeId,
-        },
+        { functionName: baseFunctionName, nodeId },
       ];
       expandFunction(
         ctx,
@@ -275,6 +323,47 @@ function nextId(ctx: GraphBuildContext): string {
   return `n${ctx.counter++}`;
 }
 
+export function resolveMethodName( // get the class name for a method
+  funcMap: Map<string, Node>,
+  calleeName: string,
+): string | null {
+  // If it's already a qualified name (ClassName.methodName), use it directly
+  if (funcMap.has(calleeName)) {
+    return calleeName;
+  }
+
+  // Extract the method name from property access expressions like "service.run" or "obj.method"
+  // We want the rightmost part after the last dot
+  let methodName = calleeName;
+  if (calleeName.includes('.')) {
+    const parts = calleeName.split('.');
+    methodName = parts[parts.length - 1];
+  }
+
+  // Try to find a matching qualified method name (*.methodName)
+  for (const [key] of funcMap) {
+    if (key.includes('.')) {
+      const parts = key.split('.');
+      const methodPart = parts[parts.length - 1];
+      if (methodPart === methodName) {
+        return key;
+      }
+    }
+  }
+
+  // Not found as qualified, return the full calleeName or just the method name
+  // If it looks like property access, return just the method name
+  // Otherwise return the full calleeName (might be a top-level function)
+  return calleeName.includes('.') ? methodName : calleeName;
+}
+
+function getDisplayNameWithQualifier(qualifiedName: string, args: string): string {
+  if (args) {
+    return `${qualifiedName}(${args})`;
+  }
+  return `${qualifiedName}()`;
+}
+
 /**
  * Post-processing pass: walk upward from each "unhandled" node.
  * If any ancestor's incoming edge has handling="handled", the rejection
@@ -327,6 +416,247 @@ function isCaughtByAncestor(
     // Observed but unhandled — rejection propagates to parent, keep walking
     current = edge.source;
   }
+}
+
+/**
+ * Post-processing pass: reclassify "unhandled" or "unobserved" nodes whose
+ * subtree contains no rejection nodes as "neutral". If a callee can never
+ * reject, there is nothing to handle — flagging it is a false positive.
+ */
+export function pruneNonRejectableNodes(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+): void {
+  // Build children map (regular edges only)
+  const children = new Map<string, string[]>();
+  // Build recursive targets map (recursive back-edges only)
+  const recursiveTargets = new Map<string, string[]>();
+  for (const n of nodes) {
+    children.set(n.id, []);
+    recursiveTargets.set(n.id, []);
+  }
+  for (const e of edges) {
+    if (e.isRecursive) {
+      recursiveTargets.get(e.source)?.push(e.target);
+    } else {
+      children.get(e.source)?.push(e.target);
+    }
+  }
+
+  const nodeMap = new Map<string, GraphNode>();
+  for (const n of nodes) nodeMap.set(n.id, n);
+
+  // Memoized check: does this node's subtree contain any rejection node?
+  // Uses a sentinel (false) before recursing to break cycles.
+  const cache = new Map<string, boolean>();
+  function hasRejectionDescendant(nodeId: string): boolean {
+    if (cache.has(nodeId)) return cache.get(nodeId)!;
+    const node = nodeMap.get(nodeId);
+    if (!node) { cache.set(nodeId, false); return false; }
+    if (node.promiseState === "rejected") { cache.set(nodeId, true); return true; }
+
+    // Set sentinel before recursing to prevent infinite loops on cycles
+    cache.set(nodeId, false);
+
+    // Check regular children, then follow recursive back-edges to the
+    // target function (whose subtree IS expanded and may contain rejections)
+    const result =
+      (children.get(nodeId) ?? []).some(hasRejectionDescendant) ||
+      (recursiveTargets.get(nodeId) ?? []).some(hasRejectionDescendant);
+
+    cache.set(nodeId, result);
+    return result;
+  }
+
+  for (const node of nodes) {
+    if (node.promiseState !== "unhandled" && node.promiseState !== "unobserved")
+      continue;
+    if (!hasRejectionDescendant(node.id)) {
+      node.promiseState = "neutral";
+    }
+  }
+}
+
+/**
+ * Check if a function is internally safe.
+ * A function is internally safe if it has awaits AND ALL of its awaited expressions are inside try/catch blocks.
+ * Functions with no awaits are NOT considered safe (they may create problematic promises).
+ */
+function isInternallySafe(func: Node): boolean {
+  const awaitExpressions: Node[] = [];
+  func.forEachDescendant((node) => {
+    if (node.getKindName() === "AwaitExpression") {
+      awaitExpressions.push(node);
+    }
+  });
+
+  // If no awaits, NOT safe (may do other problematic things like creating unobserved promises)
+  if (awaitExpressions.length === 0) {
+    return false;
+  }
+
+  // Check if each await is inside a try/catch block
+  for (const awaitExpr of awaitExpressions) {
+    let current = awaitExpr.getParent();
+    let foundTryBlock = false;
+    let depth = 0;
+
+    // Walk up to find try statement
+    while (current && depth < 20) { // arbitrary choice to prevent infinite loops
+      if (Node.isTryStatement(current)) {
+        foundTryBlock = true;
+        break;
+      }
+      current = current.getParent();
+      depth++;
+    }
+
+    // If any await is NOT in a try block, the function is not safe
+    if (!foundTryBlock) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Prune safe nodes from the graph, keeping only:
+ * - Unsafe nodes (unhandled, rejected, unobserved)
+ * - Neutral nodes that have unsafe descendants (showing chains of issues)
+ * 
+ * Removed nodes are:
+ * - All handled nodes (protected by try/catch, problem is being managed)
+ * - Neutral leaf nodes (no problems, nothing to report)
+ * - Calls to internally safe functions (function internally protects all awaits)
+ */
+export function pruneSafeNodes(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  funcMap: Map<string, Node>,
+): void {
+  // Build children map (regular edges only)
+  const children = new Map<string, string[]>();
+  const recursiveTargets = new Map<string, string[]>();
+  for (const n of nodes) {
+    children.set(n.id, []);
+    recursiveTargets.set(n.id, []);
+  }
+  for (const e of edges) {
+    if (e.isRecursive) {
+      recursiveTargets.get(e.source)?.push(e.target);
+    } else {
+      children.get(e.source)?.push(e.target);
+    }
+  }
+
+  // Find all root nodes (no incoming edges) - these should never be pruned
+  const rootNodes = new Set<string>();
+  const incomingCount = new Map<string, number>();
+  for (const n of nodes) {
+    incomingCount.set(n.id, 0);
+  }
+  for (const e of edges) {
+    incomingCount.set(e.target, (incomingCount.get(e.target) ?? 0) + 1);
+  }
+  for (const [nodeId, count] of incomingCount) {
+    if (count === 0) {
+      rootNodes.add(nodeId);
+    }
+  }
+
+  const nodeMap = new Map<string, GraphNode>();
+  for (const n of nodes) nodeMap.set(n.id, n);
+
+  // Precompute which functions are internally safe
+  const internallySafeFunctions = new Set<string>();
+  for (const [funcName, func] of funcMap) {
+    if (isInternallySafe(func)) {
+      internallySafeFunctions.add(funcName);
+    }
+  }
+
+  // Check if a node or any of its descendants is unsafe
+  const cache = new Map<string, boolean>();
+  function hasUnsafeDescendant(nodeId: string): boolean {
+    if (cache.has(nodeId)) return cache.get(nodeId)!;
+    const node = nodeMap.get(nodeId);
+    if (!node) { cache.set(nodeId, false); return false; }
+    
+    // Node itself is unsafe
+    if (node.promiseState === "unhandled" || node.promiseState === "rejected" || node.promiseState === "unobserved") {
+      cache.set(nodeId, true);
+      return true;
+    }
+
+    // Set sentinel before recursing
+    cache.set(nodeId, false);
+
+    // Check if any descendant is unsafe
+    const result =
+      (children.get(nodeId) ?? []).some(hasUnsafeDescendant) ||
+      (recursiveTargets.get(nodeId) ?? []).some(hasUnsafeDescendant);
+
+    cache.set(nodeId, result);
+    return result;
+  }
+
+  // Identify nodes to remove
+  const nodesToRemove = new Set<string>();
+  for (const node of nodes) {
+    // Never prune root nodes (they're entry points or All Functions definitions)
+    if (rootNodes.has(node.id)) {
+      continue;
+    }
+
+    // Remove ALL handled nodes — they're fully protected by try/catch, no issues to report
+    if (node.promiseState === "handled") {
+      nodesToRemove.add(node.id);
+      continue;
+    }
+
+    // Remove neutral leaf nodes (no unsafe descendants, nothing to report)
+    if (node.promiseState === "neutral" && !hasUnsafeDescendant(node.id)) {
+      nodesToRemove.add(node.id);
+      continue;
+    }
+
+    // Remove calls to internally safe functions, even if they appear unhandled
+    // (the function internally protects all its awaits)
+    // BUT: Don't prune root nodes - they should always be shown
+    const baseFuncName = node.baseFunctionName.split('(')[0];
+    if (internallySafeFunctions.has(baseFuncName)) {
+      nodesToRemove.add(node.id);
+      continue;
+    }
+  }
+
+  // Remove nodes and their dangling edges
+  // Also remove any rejection nodes whose parent was removed (orphaned rejections)
+  const remainingNodeIds = new Set(nodes.map(n => n.id).filter(id => !nodesToRemove.has(id)));
+  const orphanedRejectionIds = new Set<string>();
+  
+  // Find rejection nodes whose parent (sourceNodeId) is being removed
+  for (const rejectionNode of nodes.filter(n => n.isRejection)) {
+    // Rejection node IDs are in format: outcome_${sourceNodeId}_line${line}
+    const match = rejectionNode.id.match(/^outcome_(.+)_line\d+$/);
+    if (match) {
+      const parentNodeId = match[1];
+      if (nodesToRemove.has(parentNodeId)) {
+        orphanedRejectionIds.add(rejectionNode.id);
+      }
+    }
+  }
+  
+  // Combine pruned nodes with orphaned rejections
+  const allNodesToRemove = new Set([...nodesToRemove, ...orphanedRejectionIds]);
+  
+  nodes.splice(0, nodes.length, ...nodes.filter((n) => !allNodesToRemove.has(n.id)));
+  edges.splice(
+    0,
+    edges.length,
+    ...edges.filter((e) => !allNodesToRemove.has(e.source) && !allNodesToRemove.has(e.target)),
+  );
 }
 
 function getRejectionLabel(rejectionType: "throw" | "reject"): string {

@@ -8,15 +8,9 @@ async function fetchUser(id: number): Promise<{ id: number; name: string }> {
   return { id, name: "user_" + id };
 }
 
-// ── Handled: await inside try/catch ─────────────────────────────
 
 async function loadUserSafe(id: number): Promise<void> {
-  try {
-    const user = await fetchUser(id);
-    console.log(user);
-  } catch (e) {
-    console.error("Failed to load user:", e);
-  }
+  await fetchUser(id);
 }
 
 // ── Entry point ─────────────────────────────────────────────────

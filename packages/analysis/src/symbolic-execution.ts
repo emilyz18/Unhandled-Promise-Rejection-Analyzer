@@ -73,6 +73,8 @@ function processStatements(
 
   if (Node.isIfStatement(container)) {
     const condText = container.getExpression().getText();
+    
+    // Process then branch with positive condition
     clonedState.pathConditions.push(formatPathCondition(clonedState.func, clonedState.line, condText));
     executor.states.push(clonedState);
     processStatements(
@@ -81,11 +83,14 @@ function processStatements(
       executor,
     );
 
+    // Process else branch with negated condition (using a separate clone)
     const elseStmt = container.getElseStatement();
     if (elseStmt) {
-      clonedState.pathConditions.push(formatPathCondition(clonedState.func, clonedState.line, `!${condText}`));
-      executor.states.push(clonedState);
-      processStatements(elseStmt, clonedState, executor);
+      // Create a fresh clone for the else branch to avoid mixing conditions
+      const elseState = cloneState(state);
+      elseState.pathConditions.push(formatPathCondition(elseState.func, elseState.line, `!${condText}`));
+      executor.states.push(elseState);
+      processStatements(elseStmt, elseState, executor);
     }
     return;
   }
@@ -151,13 +156,11 @@ function processStatements(
 
   if (Node.isTryStatement(container)) {
     const tryState = cloneState(clonedState);
-    tryState.pathConditions.push(formatPathCondition(tryState.func, tryState.line, 'try'));
     processStatements(container.getTryBlock(), tryState, executor);
 
     const catchClause = container.getCatchClause();
     if (catchClause) {
       const catchState = cloneState(clonedState);
-      catchState.pathConditions.push(formatPathCondition(catchState.func, catchState.line, 'catch'));
       const variableDecl = catchClause.getVariableDeclaration();
       if (variableDecl) {
         catchState.variables.set(

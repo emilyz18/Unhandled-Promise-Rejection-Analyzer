@@ -22,79 +22,89 @@ import "./App.css";
 // ── Default example code ─────────────────────────────────────────────────────
 
 const EXAMPLE_CODE = `\
-// ── Functions that can reject ────────────────────────────────────
+// ── Rejection sources: throw + reject() ─────────────────────────
 
 async function fetchUser(id: number): Promise<{ id: number; name: string }> {
-  if (id < 0) throw new Error("User ID cannot be negative");
-  if (id === 0) throw new Error("User ID cannot be zero");
+  if (id <= 0) throw new Error("Invalid user ID");
   return { id, name: "user_" + id };
 }
 
-function saveAuditLog(action: string): Promise<void> {
+const saveAuditLog = (action: string): Promise<void> => {
   return new Promise((resolve, reject) => {
     if (!action) reject(new Error("Empty action"));
-    if (action === "forbidden") throw new Error("Forbidden action");
     else resolve();
   });
-}
+};
 
-async function fetchPermissions(userId: number): Promise<string[]> {
+const fetchPermissions = async (userId: number): Promise<string[]> => {
   return userId === 1 ? ["read", "write"] : ["read"];
+};
+
+// ── Helper chain: Helper → Logger ────────────────────────────────
+
+const logAndValidate = async (userId: number, action: string): Promise<boolean> => {
+  const perms = await fetchPermissions(userId);
+  return perms.includes("write");
+};
+
+const enrichUserData = async (userId: number): Promise<any> => {
+  const user = await fetchUser(userId);
+  const perms = await fetchPermissions(userId);
+  return { ...user, permissions: perms };
+};
+
+// ── Simple service class ────────────────────────────────────────
+
+class UserService {
+  async updateUser(id: number, name: string): Promise<void> {
+    const user = await fetchUser(id);
+    user.name = name;
+  }
 }
 
 // ── Handled: await inside try/catch ─────────────────────────────
 
 async function loadUserSafe(id: number): Promise<void> {
   try {
-    const user = await fetchUser(id);
+    const user = await enrichUserData(id);
     console.log(user);
   } catch (e) {
-    console.error("Failed to load user:", e);
+    console.error("Failed:", e);
   }
 }
 
 // ── Unhandled: await without try/catch ──────────────────────────
 
 async function loadUserUnsafe(id: number): Promise<void> {
-  const user = await fetchUser(id);
-  const perms = await fetchPermissions(user.id);
-  console.log(user, perms);
+  enrichUserData(1)
+  await saveAuditLog(\`viewed_user_\${id}\`);
 }
 
-// ── Unobserved: promise created but never awaited ───────────────
+// ── Unobserved: promise never awaited ───────────────────────────
 
 function fireAndForget(userId: number): void {
   fetchUser(userId);
-  fetchPermissions(userId);
-}
-
-// ── Promise chains: .then/.catch ────────────────────────────────
-
-function notifyUser(userId: number, msg: string): void {
-  // handled: .then + .catch
-  fetchUser(userId)
-    .then((u) => console.log(\`Notifying \${u.name}: \${msg}\`))
-    .catch((e) => console.error("Notify failed:", e));
-
-  // unhandled: .then without .catch
-  fetchUser(userId).then((u) => console.log(u.name));
+  void saveAuditLog("background_task");
 }
 
 // ── If/else path conditions ─────────────────────────────────────
 
 async function conditionalFetch(isAdmin: boolean): Promise<void> {
   if (isAdmin) {
-    await fetchPermissions(1);
+    const perms = await fetchPermissions(1);
+    if (perms.includes("write")) {
+      await saveAuditLog("admin_accessed");
+    }
   } else {
     saveAuditLog("unauthorized access attempt");
   }
 }
 
-// ── Loops: for, for-of, while ───────────────────────────────────
+// ── Loops: for-of, while, for ───────────────────────────────────
 
-async function processAllUsers(ids: number[]): Promise<void> {
+async function processUsers(ids: number[]): Promise<void> {
   for (const id of ids) {
-    await fetchUser(id);
+    const user = await enrichUserData(id);
   }
 }
 
@@ -105,39 +115,74 @@ async function retryFetch(maxRetries: number): Promise<void> {
       await fetchUser(1);
       break;
     } catch (e) {
+      await saveAuditLog(\`retry_\${i}\`);
       i++;
     }
   }
 }
 
-async function batchAudit(actions: string[]): Promise<void> {
+const batchAudit = async (actions: string[]): Promise<void> => {
   for (let i = 0; i < actions.length; i++) {
-    saveAuditLog(actions[i]);
+    await logAndValidate(1, actions[i]);
+  }
+};
+
+// ── Direct recursion ────────────────────────────────────────────
+
+async function retryWithBackoff(id: number, attempts: number): Promise<void> {
+  try {
+    const user = await enrichUserData(id);
+    await saveAuditLog("fetch_success");
+  } catch (e) {
+    if (attempts > 0) {
+      await saveAuditLog(\`attempt_\${attempts}\`);
+      await retryWithBackoff(id, attempts - 1);
+    }
+  }
+}
+
+// ── Mutual recursion ────────────────────────────────────────────
+
+async function syncUser(id: number): Promise<void> {
+  await syncPermissions(user.id);
+}
+
+async function syncPermissions(userId: number): Promise<void> {
+  const perms = await fetchPermissions(userId);
+  if (perms.length === 0) {
+    await saveAuditLog("re_syncing_user");
+    await syncUser(userId);
   }
 }
 
 // ── Entry point ─────────────────────────────────────────────────
 
 async function main() {
-  // handled
+  const service = new UserService();
+  
   await loadUserSafe(42);
 
-  // unhandled
-  await loadUserUnsafe(-5);
+  try {
+    await loadUserUnsafe(-5);
+  } catch (e) {
+      console.error("Failed:", e);
+  }
 
-  // unobserved
+  await loadUserUnsafe(-5);
+  let y = 0;
+
+  if (y > 0)
+    await service.updateUser(2, "Alice");
+
+  await conditionalFetch(true);
   fireAndForget(99);
 
-  // promise chains
-  notifyUser(1, "Hello");
+  await processUsers([1, 2, 3]);
 
-  // conditional
-  await conditionalFetch(true);
-
-  // loops
-  await processAllUsers([1, 2, 3]);
   await retryFetch(3);
   await batchAudit(["login", "logout"]);
+  await retryWithBackoff(5, 3);
+  await syncUser(1);
 }
 
 main();
@@ -154,9 +199,9 @@ const FIT_VIEW_DURATION = 400;
 const FIT_VIEW_SETTLE_MS = 100;
 const FIT_VIEW_MAX_ZOOM = 1.0; // Prevent excessive zoom for shallow trees
 const GRID_GAP = 20;
-const RESIZE_HANDLE_WIDTH = 5;
 const NODE_LABEL_PADDING = 4;
 const NODE_LABEL_MIN_WIDTH = 18;
+const NODE_LABEL_MAX_WIDTH = 38; // Maximum width in characters to prevent excessively wide nodes
 const FONT_MONO = "monospace";
 const tsExtensions = [javascript({ typescript: true, jsx: true })];
 
@@ -272,14 +317,28 @@ function toFlowNodes(
     }
 
     const maxLineChars = Math.max(...lines.map((l) => l.length));
-    const widthCh = Math.max(
-      maxLineChars + NODE_LABEL_PADDING,
-      NODE_LABEL_MIN_WIDTH,
+    const widthCh = Math.min(
+      Math.max(
+        maxLineChars + NODE_LABEL_PADDING,
+        NODE_LABEL_MIN_WIDTH,
+      ),
+      NODE_LABEL_MAX_WIDTH,
     );
+
+    // Now add separator line if we have path conditions, using the calculated width
+    if (n.pathConditions.length) {
+      const separatorLength = Math.max(widthCh - NODE_LABEL_PADDING, 1);
+      lines.splice(
+        lines.indexOf(`Path conditions: ${n.pathConditions.join(', ')}`),
+        0,
+        "─".repeat(separatorLength),
+      );
+    }
+
     nodeMeta.set(n.id, { lines, widthCh });
   }
 
-  const yStep = 160;
+  const yStep = 180;
   const xUnit = 220; // Base horizontal spacing (in React Flow px units).
   const overlapGapPx = 40; // Minimum horizontal gap between neighboring nodes (React Flow px).
   const charPx = 7; // Rough estimate of monospace `ch` width at fontSize=11.
@@ -561,6 +620,7 @@ function toFlowNodes(
         fontSize: 11,
         whiteSpace: "pre-wrap" as const,
         width: `${meta.widthCh}ch`,
+        maxWidth: `${NODE_LABEL_MAX_WIDTH}ch`,
         lineHeight: 1.5,
         cursor: isClickable ? "pointer" : undefined,
       },
@@ -628,8 +688,62 @@ function AppInner() {
   // Filter nodes and edges based on selected function
   // Filter the existing analysis to show only nodes and edges related to that function, by first finding the root (least number of non-recursive edges)
   const filteredResult = useMemo((): AnalysisResult => {
-    if (!result || !selectedFunctionName) {
-      return result || { nodes: [], edges: [] };
+    if (!result) {
+      return { nodes: [], edges: [] };
+    }
+
+    // In All Functions mode, filter to show only trees with white (neutral/handled) roots
+    if (!selectedFunctionName) {
+      // Find roots (nodes with no incoming edges)
+      const incomingCount = new Map<string, number>();
+      for (const n of result.nodes) {
+        incomingCount.set(n.id, 0);
+      }
+      for (const e of result.edges) {
+        if (!e.isRecursive) {
+          incomingCount.set(e.target, (incomingCount.get(e.target) ?? 0) + 1);
+        }
+      }
+
+      // Filter roots to only neutral/handled ones (white)
+      const whiteRoots = result.nodes.filter(
+        (n) =>
+          (incomingCount.get(n.id) ?? 0) === 0 &&
+          (n.promiseState === "neutral" || n.promiseState === "handled"),
+      );
+
+      // Build reachable nodes from white roots
+      const outgoing = new Map<string, string[]>();
+      for (const n of result.nodes) {
+        outgoing.set(n.id, []);
+      }
+      for (const e of result.edges) {
+        outgoing.get(e.source)!.push(e.target);
+      }
+
+      const reachable = new Set<string>();
+      for (const root of whiteRoots) {
+        const queue = [root.id];
+        while (queue.length) {
+          const nodeId = queue.shift()!;
+          if (reachable.has(nodeId)) continue;
+          reachable.add(nodeId);
+
+          for (const childId of outgoing.get(nodeId) ?? []) {
+            if (!reachable.has(childId)) {
+              queue.push(childId);
+            }
+          }
+        }
+      }
+
+      const filteredNodes = result.nodes.filter((n) => reachable.has(n.id));
+      const filteredNodeIds = new Set(filteredNodes.map((n) => n.id));
+      const filteredEdges = result.edges.filter(
+        (e) => filteredNodeIds.has(e.source) && filteredNodeIds.has(e.target),
+      );
+
+      return { nodes: filteredNodes, edges: filteredEdges };
     }
 
     // Find the function definition node (the one with fewest incoming edges is the root, used to distinguish recursive calls)

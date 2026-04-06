@@ -56,7 +56,13 @@ export function isInsideTryBlock(node: Node): boolean {
 
 /** Check if a function returns a Promise (async or explicit return type). */
 export function returnsPromise(func: Node): boolean {
-  if (Node.isFunctionDeclaration(func)) {
+  // Check if it's an async function, method, arrow function, or function expression
+  if (
+    Node.isFunctionDeclaration(func) ||
+    Node.isMethodDeclaration(func) ||
+    Node.isArrowFunction(func) ||
+    Node.isFunctionExpression(func)
+  ) {
     if (func.isAsync()) return true;
     const rt = func.getReturnTypeNode()?.getText();
     if (rt?.includes("Promise")) return true;
@@ -92,11 +98,9 @@ export function returnsPromise(func: Node): boolean {
 export function getDirectCalls(container: Node): Node[] {
   const calls: Node[] = [];
   container.forEachDescendant((node, traversal) => {
-    if (
-      Node.isArrowFunction(node) ||
-      Node.isFunctionExpression(node) ||
-      Node.isFunctionDeclaration(node)
-    ) {
+    // Skip nested function DECLARATIONS (avoid expanding into called functions)
+    // But DO traverse into arrow/function expressions used as callbacks (e.g., .then((x) => ...))
+    if (Node.isFunctionDeclaration(node)) {
       traversal.skip();
       return;
     }
@@ -109,9 +113,30 @@ export function getDirectCalls(container: Node): Node[] {
 
 /** Extract function signature with parameter names (e.g., "fetchUser(id)") */
 export function getFunctionSignature(funcNode: Node): string {
+  let name: string | undefined;
+  let params: any[] = [];
+
   if (Node.isFunctionDeclaration(funcNode)) {
-    const name = funcNode.getName();
-    const params = funcNode.getParameters();
+    name = funcNode.getName();
+    params = funcNode.getParameters();
+  } else if (Node.isMethodDeclaration(funcNode)) {
+    name = funcNode.getName();
+    params = funcNode.getParameters();
+  } else if (Node.isArrowFunction(funcNode)) {
+    // For arrow functions, try to get the name from the variable declaration
+    // const name = () => { ... }
+    const parent = funcNode.getParent();
+    if (parent && Node.isVariableDeclaration(parent)) {
+      name = parent.getName();
+    }
+    params = funcNode.getParameters();
+  } else if (Node.isFunctionExpression(funcNode)) {
+    // Function expressions might be named or unnamed
+    name = funcNode.getName();
+    params = funcNode.getParameters();
+  }
+
+  if (name) {
     const paramNames = params.map((p) => p.getName()).join(", ");
     return `${name}(${paramNames})`;
   }

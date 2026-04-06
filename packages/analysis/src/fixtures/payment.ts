@@ -26,7 +26,7 @@ function resolveCart(cartId: string) {
 function validateCart(cart: { userId: number; email: string; total: number }) {
   if (cart.total <= 0) throw new Error("Cart is empty");
   if (!cart.email.includes("@")) throw new Error("Missing email");
-  preauthorizedCharge(cart.userId); // normal
+  preauthorizedCharge(cart.userId); // sync function call
   return cart;
 }
 
@@ -36,8 +36,8 @@ function preauthorizedCharge(userId: number) {
 }
 
 async function loadCartForCheckout(cartId: string) {
-  const cart = await resolveCart(cartId); // HANDLED
-  return validateCart(cart); // normal
+  const cart = await resolveCart(cartId); // sync function call
+  return validateCart(cart); // sync function call
 }
 
 function preparePayment(cartId: string) {
