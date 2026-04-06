@@ -98,11 +98,9 @@ export function returnsPromise(func: Node): boolean {
 export function getDirectCalls(container: Node): Node[] {
   const calls: Node[] = [];
   container.forEachDescendant((node, traversal) => {
-    if (
-      Node.isArrowFunction(node) ||
-      Node.isFunctionExpression(node) ||
-      Node.isFunctionDeclaration(node)
-    ) {
+    // Skip nested function DECLARATIONS (avoid expanding into called functions)
+    // But DO traverse into arrow/function expressions used as callbacks (e.g., .then((x) => ...))
+    if (Node.isFunctionDeclaration(node)) {
       traversal.skip();
       return;
     }

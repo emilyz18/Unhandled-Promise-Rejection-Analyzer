@@ -332,7 +332,7 @@ function toFlowNodes(
     nodeMeta.set(n.id, { lines, widthCh });
   }
 
-  const yStep = 200;
+  const yStep = 180;
   const xUnit = 220; // Base horizontal spacing (in React Flow px units).
   const overlapGapPx = 40; // Minimum horizontal gap between neighboring nodes (React Flow px).
   const charPx = 7; // Rough estimate of monospace `ch` width at fontSize=11.

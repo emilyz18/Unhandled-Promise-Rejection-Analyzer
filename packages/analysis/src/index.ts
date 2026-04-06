@@ -9,6 +9,7 @@ import {
   resolveMethodName,
   propagateHandling,
   pruneNonRejectableNodes,
+  pruneSafeNodes,
 } from "./graph-builder.ts";
 import path from "node:path";
 import fs from "node:fs";
@@ -145,6 +146,9 @@ export function analyzeSource(
 
   // Post-process: reclassify nodes whose subtree has no rejection paths as neutral
   pruneNonRejectableNodes(ctx.nodes, ctx.edges);
+
+  // Post-process: remove safe nodes that don't have unsafe descendants, and calls to internally safe functions
+  pruneSafeNodes(ctx.nodes, ctx.edges, funcMap);
 
   return { nodes: ctx.nodes, edges: ctx.edges };
 }

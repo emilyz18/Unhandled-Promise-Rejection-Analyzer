@@ -477,6 +477,148 @@ export function pruneNonRejectableNodes(
   }
 }
 
+/**
+ * Check if a function is internally safe.
+ * A function is internally safe if it has awaits AND ALL of its awaited expressions are inside try/catch blocks.
+ * Functions with no awaits are NOT considered safe (they may create problematic promises).
+ */
+function isInternallySafe(func: Node): boolean {
+  const awaitExpressions: Node[] = [];
+  func.forEachDescendant((node) => {
+    if (node.getKindName() === "AwaitExpression") {
+      awaitExpressions.push(node);
+    }
+  });
+
+  // If no awaits, NOT safe (may do other problematic things like creating unobserved promises)
+  if (awaitExpressions.length === 0) {
+    return false;
+  }
+
+  // Check if each await is inside a try/catch block
+  for (const awaitExpr of awaitExpressions) {
+    let current = awaitExpr.getParent();
+    let foundTryBlock = false;
+    let depth = 0;
+
+    // Walk up to find try statement
+    while (current && depth < 20) { // arbitrary choice to prevent infinite loops
+      if (Node.isTryStatement(current)) {
+        foundTryBlock = true;
+        break;
+      }
+      current = current.getParent();
+      depth++;
+    }
+
+    // If any await is NOT in a try block, the function is not safe
+    if (!foundTryBlock) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Prune safe nodes from the graph, keeping only:
+ * - Unsafe nodes (unhandled, rejected, unobserved)
+ * - Neutral nodes that have unsafe descendants (showing chains of issues)
+ * 
+ * Removed nodes are:
+ * - All handled nodes (protected by try/catch, problem is being managed)
+ * - Neutral leaf nodes (no problems, nothing to report)
+ * - Calls to internally safe functions (function internally protects all awaits)
+ */
+export function pruneSafeNodes(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  funcMap: Map<string, Node>,
+): void {
+  // Build children map (regular edges only)
+  const children = new Map<string, string[]>();
+  const recursiveTargets = new Map<string, string[]>();
+  for (const n of nodes) {
+    children.set(n.id, []);
+    recursiveTargets.set(n.id, []);
+  }
+  for (const e of edges) {
+    if (e.isRecursive) {
+      recursiveTargets.get(e.source)?.push(e.target);
+    } else {
+      children.get(e.source)?.push(e.target);
+    }
+  }
+
+  const nodeMap = new Map<string, GraphNode>();
+  for (const n of nodes) nodeMap.set(n.id, n);
+
+  // Precompute which functions are internally safe
+  const internallySafeFunctions = new Set<string>();
+  for (const [funcName, func] of funcMap) {
+    if (isInternallySafe(func)) {
+      internallySafeFunctions.add(funcName);
+    }
+  }
+
+  // Check if a node or any of its descendants is unsafe
+  const cache = new Map<string, boolean>();
+  function hasUnsafeDescendant(nodeId: string): boolean {
+    if (cache.has(nodeId)) return cache.get(nodeId)!;
+    const node = nodeMap.get(nodeId);
+    if (!node) { cache.set(nodeId, false); return false; }
+    
+    // Node itself is unsafe
+    if (node.promiseState === "unhandled" || node.promiseState === "rejected" || node.promiseState === "unobserved") {
+      cache.set(nodeId, true);
+      return true;
+    }
+
+    // Set sentinel before recursing
+    cache.set(nodeId, false);
+
+    // Check if any descendant is unsafe
+    const result =
+      (children.get(nodeId) ?? []).some(hasUnsafeDescendant) ||
+      (recursiveTargets.get(nodeId) ?? []).some(hasUnsafeDescendant);
+
+    cache.set(nodeId, result);
+    return result;
+  }
+
+  // Identify nodes to remove
+  const nodesToRemove = new Set<string>();
+  for (const node of nodes) {
+    // Remove ALL handled nodes — they're fully protected by try/catch, no issues to report
+    if (node.promiseState === "handled") {
+      nodesToRemove.add(node.id);
+      continue;
+    }
+
+    // Remove neutral leaf nodes (no unsafe descendants, nothing to report)
+    if (node.promiseState === "neutral" && !hasUnsafeDescendant(node.id)) {
+      nodesToRemove.add(node.id);
+      continue;
+    }
+
+    // Remove calls to internally safe functions, even if they appear unhandled
+    // (the function internally protects all its awaits)
+    const baseFuncName = node.baseFunctionName.split('(')[0];
+    if (internallySafeFunctions.has(baseFuncName)) {
+      nodesToRemove.add(node.id);
+      continue;
+    }
+  }
+
+  // Remove nodes and their dangling edges
+  nodes.splice(0, nodes.length, ...nodes.filter((n) => !nodesToRemove.has(n.id)));
+  edges.splice(
+    0,
+    edges.length,
+    ...edges.filter((e) => !nodesToRemove.has(e.source) && !nodesToRemove.has(e.target)),
+  );
+}
+
 function getRejectionLabel(rejectionType: "throw" | "reject"): string {
   if (rejectionType === "throw") return "throw Error";
   return "reject(err)";
