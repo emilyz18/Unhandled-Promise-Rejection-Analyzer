@@ -57,12 +57,8 @@ const enrichUserData = async (userId: number): Promise<any> => {
 
 class UserService {
   async updateUser(id: number, name: string): Promise<void> {
-    // Unhandled: calls through validator chain
-    const allowed = await logAndValidate(id, "update");
-    if (allowed) {
-      const user = await fetchUser(id);
-      user.name = name;
-    }
+    const user = await fetchUser(id);
+    user.name = name;
   }
 }
 
@@ -82,16 +78,6 @@ async function loadUserSafe(id: number): Promise<void> {
 async function loadUserUnsafe(id: number): Promise<void> {
   enrichUserData(1)
   await saveAuditLog(\`viewed_user_\${id}\`);
-}
-
-// ── Propagated handling: caller catches callee's unhandled ──────
-
-async function safeWrapper(id: number): Promise<void> {
-  try {
-    await loadUserUnsafe(id);
-  } catch (e) {
-    console.error("Caught upstream:", e);
-  }
 }
 
 // ── Unobserved: promise never awaited ───────────────────────────
@@ -149,7 +135,7 @@ async function retryWithBackoff(id: number, attempts: number): Promise<void> {
     await saveAuditLog("fetch_success");
   } catch (e) {
     if (attempts > 0) {
-      await saveAuditLog(\`backoff_attempt_\${attempts}\`);
+      await saveAuditLog(\`attempt_\${attempts}\`);
       await retryWithBackoff(id, attempts - 1);
     }
   }
@@ -175,7 +161,6 @@ async function main() {
   const service = new UserService();
   
   await loadUserSafe(42);
-  await safeWrapper(10);
 
   try {
     await loadUserUnsafe(-5);
@@ -703,8 +688,62 @@ function AppInner() {
   // Filter nodes and edges based on selected function
   // Filter the existing analysis to show only nodes and edges related to that function, by first finding the root (least number of non-recursive edges)
   const filteredResult = useMemo((): AnalysisResult => {
-    if (!result || !selectedFunctionName) {
-      return result || { nodes: [], edges: [] };
+    if (!result) {
+      return { nodes: [], edges: [] };
+    }
+
+    // In All Functions mode, filter to show only trees with white (neutral/handled) roots
+    if (!selectedFunctionName) {
+      // Find roots (nodes with no incoming edges)
+      const incomingCount = new Map<string, number>();
+      for (const n of result.nodes) {
+        incomingCount.set(n.id, 0);
+      }
+      for (const e of result.edges) {
+        if (!e.isRecursive) {
+          incomingCount.set(e.target, (incomingCount.get(e.target) ?? 0) + 1);
+        }
+      }
+
+      // Filter roots to only neutral/handled ones (white)
+      const whiteRoots = result.nodes.filter(
+        (n) =>
+          (incomingCount.get(n.id) ?? 0) === 0 &&
+          (n.promiseState === "neutral" || n.promiseState === "handled"),
+      );
+
+      // Build reachable nodes from white roots
+      const outgoing = new Map<string, string[]>();
+      for (const n of result.nodes) {
+        outgoing.set(n.id, []);
+      }
+      for (const e of result.edges) {
+        outgoing.get(e.source)!.push(e.target);
+      }
+
+      const reachable = new Set<string>();
+      for (const root of whiteRoots) {
+        const queue = [root.id];
+        while (queue.length) {
+          const nodeId = queue.shift()!;
+          if (reachable.has(nodeId)) continue;
+          reachable.add(nodeId);
+
+          for (const childId of outgoing.get(nodeId) ?? []) {
+            if (!reachable.has(childId)) {
+              queue.push(childId);
+            }
+          }
+        }
+      }
+
+      const filteredNodes = result.nodes.filter((n) => reachable.has(n.id));
+      const filteredNodeIds = new Set(filteredNodes.map((n) => n.id));
+      const filteredEdges = result.edges.filter(
+        (e) => filteredNodeIds.has(e.source) && filteredNodeIds.has(e.target),
+      );
+
+      return { nodes: filteredNodes, edges: filteredEdges };
     }
 
     // Find the function definition node (the one with fewest incoming edges is the root, used to distinguish recursive calls)
