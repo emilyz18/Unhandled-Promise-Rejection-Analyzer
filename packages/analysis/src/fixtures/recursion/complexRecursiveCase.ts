@@ -33,12 +33,12 @@ function validateCart(cart: { userId: number; email: string; total: number }) {
 
 function preauthorizedCharge(userId: number) {
   preparePayment(2);
-  const chargeCardPromise = chargeCard(userId, 0); // HANDLED
+  const chargeCardPromise = chargeCard(userId, 0);
   chargeCardPromise.then(() => {}).catch(() => {});
 }
 
 async function loadCartForCheckout(cartId: string) {
-  const cart = await resolveCart(cartId); // HANDLED
+  const cart = await resolveCart(cartId); // sync function call
   return validateCart(cart); // normal
 }
 
@@ -51,7 +51,7 @@ function preparePayment(cartId: string) {
 }
 
 async function submitPayment(cartId: string) {
-  const payment = await preparePayment(cartId); // HANDLED
+  const payment = await preparePayment(cartId);
   return chargeCard(payment.userId, payment.total); // UNOBSERVED
 }
 
