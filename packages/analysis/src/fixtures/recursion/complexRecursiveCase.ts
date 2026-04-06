@@ -51,7 +51,6 @@ function preparePayment(cartId: string) {
 }
 
 async function submitPayment(cartId: string) {
-  const payment = await preparePayment(cartId);
   return chargeCard(payment.userId, payment.total); // UNOBSERVED
 }
 
