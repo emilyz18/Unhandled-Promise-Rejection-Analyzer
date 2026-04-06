@@ -7,18 +7,18 @@ abstract class BaseService {
   async run(): Promise<void> {
     let connection: DatabaseConnection | null = null;
     try {
-      connection = await DatabaseConnection.open(); // HANDLED
       const result = await this.execute(); // UNHANDLED
-      await connection.commit(); // UNHANDLED
     } catch (e) {
       if (connection) {
         await connection.rollback(); // UNHANDLED
       }
       rethrowIfCritical(e); // might throw
-    } finally {
-      connection?.close(); // UNOBSERVED (sync-like, optional)
     }
   }
+  connection = await DatabaseConnection.open(); // HANDLED
+  await connection.commit(); // UNHANDLED
+
+
 }
 
 class UserService extends BaseService {
@@ -52,7 +52,14 @@ class DatabaseConnection {
 }
 
 async function simulateDelay(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
+  return new Promise((resolve, reject) => {
+    if (ms < 0) {
+      reject(new Error("Delay must be non-negative"));
+      return;
+    }
+
+    setTimeout(resolve, ms);
+  });
 }
 
 function rethrowIfCritical(error: any): void {
@@ -63,7 +70,5 @@ function rethrowIfCritical(error: any): void {
 
 async function main() {
   const service = new UserService();
-  await service.run(); // UNHANDLED
+  await service.run();
 }
-
-main();

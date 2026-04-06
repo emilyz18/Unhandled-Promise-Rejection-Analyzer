@@ -29,22 +29,48 @@ async function fetchUser(id: number): Promise<{ id: number; name: string }> {
   return { id, name: "user_" + id };
 }
 
-function saveAuditLog(action: string): Promise<void> {
+const saveAuditLog = (action: string): Promise<void> => {
   return new Promise((resolve, reject) => {
     if (!action) reject(new Error("Empty action"));
     else resolve();
   });
-}
+};
 
-async function fetchPermissions(userId: number): Promise<string[]> {
+const fetchPermissions = async (userId: number): Promise<string[]> => {
   return userId === 1 ? ["read", "write"] : ["read"];
+};
+
+// ── Helper chain: Helper → Logger ────────────────────────────────
+
+const logAndValidate = async (userId: number, action: string): Promise<boolean> => {
+  const perms = await fetchPermissions(userId);
+  return perms.includes("write");
+};
+
+const enrichUserData = async (userId: number): Promise<any> => {
+  const user = await fetchUser(userId);
+  const perms = await fetchPermissions(userId);
+  return { ...user, permissions: perms };
+};
+
+// ── Simple service class ────────────────────────────────────────
+
+class UserService {
+  async updateUser(id: number, name: string): Promise<void> {
+    // Unhandled: calls through validator chain
+    const allowed = await logAndValidate(id, "update");
+    if (allowed) {
+      const user = await fetchUser(id);
+      user.name = name;
+    }
+  }
 }
 
 // ── Handled: await inside try/catch ─────────────────────────────
 
 async function loadUserSafe(id: number): Promise<void> {
   try {
-    const user = await fetchUser(id);
+    const user = await enrichUserData(id);
     console.log(user);
   } catch (e) {
     console.error("Failed:", e);
@@ -54,8 +80,8 @@ async function loadUserSafe(id: number): Promise<void> {
 // ── Unhandled: await without try/catch ──────────────────────────
 
 async function loadUserUnsafe(id: number): Promise<void> {
-  const user = await fetchUser(id);
-  console.log(user);
+  enrichUserData(1)
+  await saveAuditLog(\`viewed_user_\${id}\`);
 }
 
 // ── Propagated handling: caller catches callee's unhandled ──────
@@ -72,39 +98,17 @@ async function safeWrapper(id: number): Promise<void> {
 
 function fireAndForget(userId: number): void {
   fetchUser(userId);
-  saveAuditLog("user_visited");
-}
-
-// ── Neutral: void-prefixed intentional fire-and-forget ──────────
-
-function intentionalIgnore(userId: number): void {
-  void fetchUser(userId);
   void saveAuditLog("background_task");
-}
-
-// ── Promise chains ──────────────────────────────────────────────
-
-function notifyUser(userId: number, msg: string): void {
-  // handled: .then + .catch
-  fetchUser(userId)
-    .then((u) => console.log(\`Notifying \${u.name}: \${msg}\`))
-    .catch((e) => console.error("Notify failed:", e));
-
-  // unhandled: .then without .catch
-  fetchUser(userId).then((u) => console.log(u.name));
-
-  // handled: two-arg .then(onResolve, onReject)
-  fetchPermissions(userId).then(
-    (perms) => console.log(perms),
-    (err) => console.error(err),
-  );
 }
 
 // ── If/else path conditions ─────────────────────────────────────
 
 async function conditionalFetch(isAdmin: boolean): Promise<void> {
   if (isAdmin) {
-    await fetchPermissions(1);
+    const perms = await fetchPermissions(1);
+    if (perms.includes("write")) {
+      await saveAuditLog("admin_accessed");
+    }
   } else {
     saveAuditLog("unauthorized access attempt");
   }
@@ -114,7 +118,7 @@ async function conditionalFetch(isAdmin: boolean): Promise<void> {
 
 async function processUsers(ids: number[]): Promise<void> {
   for (const id of ids) {
-    await fetchUser(id);
+    const user = await enrichUserData(id);
   }
 }
 
@@ -125,24 +129,27 @@ async function retryFetch(maxRetries: number): Promise<void> {
       await fetchUser(1);
       break;
     } catch (e) {
+      await saveAuditLog(\`retry_\${i}\`);
       i++;
     }
   }
 }
 
-async function batchAudit(actions: string[]): Promise<void> {
+const batchAudit = async (actions: string[]): Promise<void> => {
   for (let i = 0; i < actions.length; i++) {
-    saveAuditLog(actions[i]);
+    await logAndValidate(1, actions[i]);
   }
-}
+};
 
 // ── Direct recursion ────────────────────────────────────────────
 
 async function retryWithBackoff(id: number, attempts: number): Promise<void> {
   try {
-    await fetchUser(id);
+    const user = await enrichUserData(id);
+    await saveAuditLog("fetch_success");
   } catch (e) {
     if (attempts > 0) {
+      await saveAuditLog(\`backoff_attempt_\${attempts}\`);
       await retryWithBackoff(id, attempts - 1);
     }
   }
@@ -151,13 +158,13 @@ async function retryWithBackoff(id: number, attempts: number): Promise<void> {
 // ── Mutual recursion ────────────────────────────────────────────
 
 async function syncUser(id: number): Promise<void> {
-  const user = await fetchUser(id);
   await syncPermissions(user.id);
 }
 
 async function syncPermissions(userId: number): Promise<void> {
   const perms = await fetchPermissions(userId);
   if (perms.length === 0) {
+    await saveAuditLog("re_syncing_user");
     await syncUser(userId);
   }
 }
@@ -165,14 +172,28 @@ async function syncPermissions(userId: number): Promise<void> {
 // ── Entry point ─────────────────────────────────────────────────
 
 async function main() {
+  const service = new UserService();
+  
   await loadUserSafe(42);
   await safeWrapper(10);
+
+  try {
+    await loadUserUnsafe(-5);
+  } catch (e) {
+      console.error("Failed:", e);
+  }
+
   await loadUserUnsafe(-5);
-  fireAndForget(99);
-  intentionalIgnore(50);
-  notifyUser(1, "Hello");
+  let y = 0;
+
+  if (y > 0)
+    await service.updateUser(2, "Alice");
+
   await conditionalFetch(true);
+  fireAndForget(99);
+
   await processUsers([1, 2, 3]);
+
   await retryFetch(3);
   await batchAudit(["login", "logout"]);
   await retryWithBackoff(5, 3);
@@ -195,7 +216,7 @@ const FIT_VIEW_MAX_ZOOM = 1.0; // Prevent excessive zoom for shallow trees
 const GRID_GAP = 20;
 const NODE_LABEL_PADDING = 4;
 const NODE_LABEL_MIN_WIDTH = 18;
-const NODE_LABEL_MAX_WIDTH = 42; // Maximum width in characters to prevent excessively wide nodes
+const NODE_LABEL_MAX_WIDTH = 38; // Maximum width in characters to prevent excessively wide nodes
 const FONT_MONO = "monospace";
 const tsExtensions = [javascript({ typescript: true, jsx: true })];
 

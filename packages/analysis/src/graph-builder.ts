@@ -550,6 +550,21 @@ export function pruneSafeNodes(
     }
   }
 
+  // Find all root nodes (no incoming edges) - these should never be pruned
+  const rootNodes = new Set<string>();
+  const incomingCount = new Map<string, number>();
+  for (const n of nodes) {
+    incomingCount.set(n.id, 0);
+  }
+  for (const e of edges) {
+    incomingCount.set(e.target, (incomingCount.get(e.target) ?? 0) + 1);
+  }
+  for (const [nodeId, count] of incomingCount) {
+    if (count === 0) {
+      rootNodes.add(nodeId);
+    }
+  }
+
   const nodeMap = new Map<string, GraphNode>();
   for (const n of nodes) nodeMap.set(n.id, n);
 
@@ -589,6 +604,11 @@ export function pruneSafeNodes(
   // Identify nodes to remove
   const nodesToRemove = new Set<string>();
   for (const node of nodes) {
+    // Never prune root nodes (they're entry points or All Functions definitions)
+    if (rootNodes.has(node.id)) {
+      continue;
+    }
+
     // Remove ALL handled nodes — they're fully protected by try/catch, no issues to report
     if (node.promiseState === "handled") {
       nodesToRemove.add(node.id);
@@ -603,6 +623,7 @@ export function pruneSafeNodes(
 
     // Remove calls to internally safe functions, even if they appear unhandled
     // (the function internally protects all its awaits)
+    // BUT: Don't prune root nodes - they should always be shown
     const baseFuncName = node.baseFunctionName.split('(')[0];
     if (internallySafeFunctions.has(baseFuncName)) {
       nodesToRemove.add(node.id);
