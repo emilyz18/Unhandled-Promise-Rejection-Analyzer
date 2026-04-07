@@ -98,13 +98,15 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
         rejectLine,
         executor,
       );
+
+      rejectConditions.push(...conditions);
     }
   }
 
   // Push rejection nodes (both throw error and reject) after all conditions have been collected
 
   // Push single rejection node for all throws
-  if (throwConditions.length > 0) {
+  if (firstThrowLine > 0) {
     rejectionPaths.push({
       rejectionType: "throw",
       rejectionLine: firstThrowLine,
@@ -113,7 +115,7 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
   }
 
   // Push single rejection node for all rejects
-  if (rejectConditions.length > 0) {
+  if (firstRejectLine > 0) {
     rejectionPaths.push({
       rejectionType: "reject",
       rejectionLine: firstRejectLine,
