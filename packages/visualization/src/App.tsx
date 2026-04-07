@@ -1061,7 +1061,7 @@ function AppInner() {
         .filter((n) => n.isEntryPoint)
         .sort((a, b) => (a.callLine ?? 0) - (b.callLine ?? 0));
 
-      // Default to the first entry point, or null (All Functions) if there are no entry points (TODO ezhang: test this)
+      // Default to the first entry point, or null (All Functions) if there are no entry points
       const defaultFunction = entryPoints[0]?.baseFunctionName || null;
       setSelectedFunctionName(defaultFunction);
       setRevealedRejections(new Set());

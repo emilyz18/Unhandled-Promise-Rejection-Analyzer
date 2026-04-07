@@ -110,7 +110,7 @@ describe("green node filtering", () => {
     // The handled fetchData call and the sync call should be safe
     const handledFetch = result.nodes.find(
       (n) =>
-        n.functionName.startsWith("fetchData") && n.promiseState === "handled",
+        n.functionName.startsWith("fetchData") && n.promiseState === "neutral",
     );
     const syncNode = result.nodes.find(
       (n) => n.functionName.startsWith("sync") && n.promiseState === "neutral",

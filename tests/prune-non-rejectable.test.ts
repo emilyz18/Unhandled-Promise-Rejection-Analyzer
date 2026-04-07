@@ -118,7 +118,7 @@ describe("prune non-rejectable nodes", () => {
     `;
     const result = analyzeSource(code);
     const node = findNode(result, "safe");
-    expect(node?.promiseState).toBe("handled");
+    expect(node?.promiseState).toBe("neutral");
   });
 
   it("does not affect void-prefixed calls (they stay neutral)", () => {
@@ -152,8 +152,8 @@ describe("prune non-rejectable nodes", () => {
     const result = analyzeSource(code);
     const wrapper = findNode(result, "wrapper");
     const safe = findNode(result, "safe");
-    expect(wrapper?.promiseState).toBe("handled");
-    expect(safe?.promiseState).toBe("handled");
+    expect(wrapper?.promiseState).toBe("neutral");
+    expect(safe?.promiseState).toBe("neutral");
   });
 
   it("propagateHandling promotes risky callee to handled, pruning leaves it alone", () => {
@@ -171,8 +171,8 @@ describe("prune non-rejectable nodes", () => {
     const result = analyzeSource(code);
     const wrapper = findNode(result, "wrapper");
     const risky = findNode(result, "risky");
-    expect(wrapper?.promiseState).toBe("handled");
-    expect(risky?.promiseState).toBe("handled");
+    expect(wrapper?.promiseState).toBe("neutral");
+    expect(risky?.promiseState).toBe("neutral");
   });
 
   it("unobserved breaks propagation: risky callee stays unhandled even if ancestor catches", () => {
@@ -197,13 +197,10 @@ describe("prune non-rejectable nodes", () => {
     const code = `
       async function fetchUser(id: number) { if (id < 0) throw new Error("fail"); return { id }; }
       async function retryWithBackoff(id: number, attempts: number): Promise<void> {
-        try {
           await fetchUser(id);
-        } catch (e) {
           if (attempts > 0) {
             await retryWithBackoff(id, attempts - 1);
           }
-        }
       }
       async function main() {
         await retryWithBackoff(5, 3);

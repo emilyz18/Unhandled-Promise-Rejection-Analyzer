@@ -1,10 +1,8 @@
 // example.ts
-// unhandled: A promise is created but its result is ignored
-// unobserved: A promise is created but never awaited or chained
 // ── Promise sources ─────────────────────────────────────────────
 
 async function fetchUser(id: number): Promise<{ id: number; name: string }> {
-  if (id <= 0) throw new Error("Invalid user ID");
+  if (id <= 0) return Promise.reject(new Error("Invalid user ID"));
   return { id, name: "user_" + id };
 }
 
