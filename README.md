@@ -26,7 +26,7 @@ pnpm test       # Run all 96 tests
 
 `pnpm analyze` runs the analyzer against `packages/analysis/src/fixtures/example.ts` and prints a JSON result containing nodes (functions) and edges (calls) with their promise-handling status.
 
-`pnpm dev` opens a React app at `localhost:5173` that renders the call graph using [React Flow](https://reactflow.dev) with pan, zoom, and animated edges.
+`pnpm dev` opens a React app at `localhost:5173` that renders the call graph using [React Flow](https://reactflow.dev).
 
 **Please see [Demo](#demo) for more information on usage**
 
@@ -36,7 +36,7 @@ The visualization renders the analysis output as an interactive directed graph. 
 ### Node Types
 
 - **White**: neutral - Promise handling doesn't apply at this call site, go inside this function to fix promise issues. This is for the root node or synchronous functions that may create rejections that are uncaught deeper down the tree, but does not pose a direct problem at the call site.
-- **Orange**: unhandled promises - Promises that are awaited but lacks error handling, a rejection *may* propagate uncaught.
+- **Orange**: unhandled promises - Promises that are awaited but lack error handling, a rejection *may* propagate uncaught.
 - **Red**: unresolved promises - promises that are created, but never awaited or chained. This is the most severe.
 - **Purple**: rejection - functions that may throw or reject. These nodes are collapsible to reduce clutter; expand them to see the specific line and path conditions leading to the rejection.
 
@@ -57,7 +57,7 @@ Some example:
 
 - **Line 154**: `fireAndForget(99)` - This is a synchronous function that internally calls promise-returning functions (`fetchUser`, `saveAuditLog`) without error handling. Since it is not directly unhandled or unobserved but may propagate an uncaught rejection, it's marked as **Neutral** (white) in the graph.
 
-- **line 15**: `fetchPermissions` - This function never rejects—it always returns successfully with an array of permissions. Since there's no potential rejection, all calls to this function are marked safe and pruned from the graph.
+- **line 15**: `fetchPermissions` - This function never rejects, it always returns successfully with an array of permissions. Since there's no potential rejection, all calls to this function are marked safe and pruned from the graph.
 
 - **line 55**: `enrichUserData(1)` - An async function that's called but never awaited or chained, and it may reject unhandled. The unobserved promise displays as an **Unobserved** (red) node on the graph.
 
@@ -98,5 +98,5 @@ tests/                  Test suite (96 tests across 10 files)
   and 6 more...
 ```
 ## Changes Since Proposal
-- We added onto our supported features to also include recursion, class methods, and arrow functions
+- We added onto our supported features to also include recursion, and basic class methods and arrow functions.
 - For our call graph, we decided to only show users nodes about potential functions that lack promise rejection handling, rather than all of resolved, rejected, neither. This was also communicated during Checkin meeting.

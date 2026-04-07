@@ -120,7 +120,7 @@ async function retryWithBackoff(id: number, attempts: number): Promise<void> {
 // ── Mutual recursion ────────────────────────────────────────────
 
 async function syncUser(id: number): Promise<void> {
-  await syncPermissions(user.id);
+  await syncPermissions(id);
 }
 
 async function syncPermissions(userId: number): Promise<void> {
