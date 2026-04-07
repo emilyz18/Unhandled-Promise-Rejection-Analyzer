@@ -209,8 +209,8 @@ describe("prune non-rejectable nodes", () => {
     `;
     const result = analyzeSource(code);
     // The recursive call node should stay unhandled, not be pruned to neutral
-    const recursiveNodes = result.nodes.filter(
-      (n) => n.functionName.startsWith("retryWithBackoff"),
+    const recursiveNodes = result.nodes.filter((n) =>
+      n.functionName.startsWith("retryWithBackoff"),
     );
     expect(recursiveNodes.length).toBeGreaterThanOrEqual(2);
     // The recursive back-edge should exist

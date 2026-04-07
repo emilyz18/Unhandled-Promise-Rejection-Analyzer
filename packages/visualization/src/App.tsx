@@ -304,12 +304,11 @@ function toFlowNodes(
     const lines: string[] = [n.functionName];
 
     if (n.callLine) lines.push(`Line: ${n.callLine}`);
-    if (n.ifCondition) lines.push(n.ifCondition);
 
     if (n.pathConditions.length) {
-      lines.push(`Path conditions: ${n.pathConditions.join(', ')}`);
+      lines.push(`Path conditions: ${n.pathConditions.join(", ")}`);
     }
-      
+
     if (nodesWithHiddenRejections?.has(n.id)) {
       lines.push("\u26A0 may reject (click to show)");
     } else if (rejectionParentIds?.has(n.id)) {
@@ -318,10 +317,7 @@ function toFlowNodes(
 
     const maxLineChars = Math.max(...lines.map((l) => l.length));
     const widthCh = Math.min(
-      Math.max(
-        maxLineChars + NODE_LABEL_PADDING,
-        NODE_LABEL_MIN_WIDTH,
-      ),
+      Math.max(maxLineChars + NODE_LABEL_PADDING, NODE_LABEL_MIN_WIDTH),
       NODE_LABEL_MAX_WIDTH,
     );
 
@@ -329,7 +325,7 @@ function toFlowNodes(
     if (n.pathConditions.length) {
       const separatorLength = Math.max(widthCh - NODE_LABEL_PADDING, 1);
       lines.splice(
-        lines.indexOf(`Path conditions: ${n.pathConditions.join(', ')}`),
+        lines.indexOf(`Path conditions: ${n.pathConditions.join(", ")}`),
         0,
         "─".repeat(separatorLength),
       );

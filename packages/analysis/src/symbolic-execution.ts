@@ -21,7 +21,11 @@ import {
 } from "./symbolic-values.ts";
 
 /** Returns a formatted string <function name> at line <line number>: <condition> */
-export function formatPathCondition(func: string, line: number, condition: string): string {
+export function formatPathCondition(
+  func: string,
+  line: number,
+  condition: string,
+): string {
   return `Line ${line} in ${func}: ${condition}`;
 }
 
@@ -31,7 +35,7 @@ export function symbolicExecution(func: Node): SymbolicExecutor {
   if (!Node.isFunctionDeclaration(func)) return executor;
 
   const initialState: SymbolicExecutionState = {
-    func: func.getName() ?? 'anonymous',
+    func: func.getName() ?? "anonymous",
     line: func.getStartLineNumber(),
     variables: new Map(),
     pathConditions: [],
@@ -73,22 +77,22 @@ function processStatements(
 
   if (Node.isIfStatement(container)) {
     const condText = container.getExpression().getText();
-    
+
     // Process then branch with positive condition
-    clonedState.pathConditions.push(formatPathCondition(clonedState.func, clonedState.line, condText));
-    executor.states.push(clonedState);
-    processStatements(
-      container.getThenStatement(),
-      clonedState,
-      executor,
+    clonedState.pathConditions.push(
+      formatPathCondition(clonedState.func, clonedState.line, condText),
     );
+    executor.states.push(clonedState);
+    processStatements(container.getThenStatement(), clonedState, executor);
 
     // Process else branch with negated condition (using a separate clone)
     const elseStmt = container.getElseStatement();
     if (elseStmt) {
       // Create a fresh clone for the else branch to avoid mixing conditions
       const elseState = cloneState(state);
-      elseState.pathConditions.push(formatPathCondition(elseState.func, elseState.line, `!${condText}`));
+      elseState.pathConditions.push(
+        formatPathCondition(elseState.func, elseState.line, `!${condText}`),
+      );
       executor.states.push(elseState);
       processStatements(elseStmt, elseState, executor);
     }
@@ -134,7 +138,7 @@ function processStatements(
       );
       executor.states.push(clonedState);
     } else if (Node.isArrowFunction(expr)) {
-      clonedState.func = 'anonymous';
+      clonedState.func = "anonymous";
       clonedState.variables.set(
         `${clonedState.func}:${clonedState.line}`,
         evaluateExpression(expr, clonedState),
@@ -174,7 +178,9 @@ function processStatements(
     const finallyBlock = container.getFinallyBlock();
     if (finallyBlock) {
       const finallyState = cloneState(clonedState);
-      finallyState.pathConditions.push(formatPathCondition(finallyState.func, finallyState.line, 'finally'));
+      finallyState.pathConditions.push(
+        formatPathCondition(finallyState.func, finallyState.line, "finally"),
+      );
       processStatements(finallyBlock, finallyState, executor);
     }
     return;
@@ -251,7 +257,11 @@ function processStatements(
 
   if (Node.isThrowStatement(container)) {
     clonedState.pathConditions.push(
-      formatPathCondition(clonedState.func, clonedState.line, `throw:${container.getExpression()?.getText() ?? 'error'}`)
+      formatPathCondition(
+        clonedState.func,
+        clonedState.line,
+        `throw:${container.getExpression()?.getText() ?? "error"}`,
+      ),
     );
     executor.states.push(clonedState);
     return;
@@ -363,7 +373,9 @@ function processLoopBody(
   body: Node,
   executor: SymbolicExecutor,
 ): void {
-  state.pathConditions.push(formatPathCondition(state.func, state.line, condition));
+  state.pathConditions.push(
+    formatPathCondition(state.func, state.line, condition),
+  );
   executor.states.push(state);
   processStatements(body, cloneState(state), executor);
 }

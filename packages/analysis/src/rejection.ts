@@ -2,8 +2,11 @@ import { SyntaxKind, Node } from "ts-morph";
 import {
   filterControlFlowConditions,
   isInNestedFunction,
-} from './ast-helpers.ts';
-import {formatPathCondition, symbolicExecution} from './symbolic-execution.ts';
+} from "./ast-helpers.ts";
+import {
+  formatPathCondition,
+  symbolicExecution,
+} from "./symbolic-execution.ts";
 
 export interface RejectionPath {
   rejectionType: "throw" | "reject";
@@ -135,7 +138,13 @@ function findRejectionPathConditions(
 ): string[] {
   const ifCondition = extractIfConditionForRejection(rejectionNode);
   if (ifCondition) {
-    return [formatPathCondition(getFunctionName(functionNode), rejectionNode.getStartLineNumber(), ifCondition)];
+    return [
+      formatPathCondition(
+        getFunctionName(functionNode),
+        rejectionNode.getStartLineNumber(),
+        ifCondition,
+      ),
+    ];
   }
 
   let bestState = executor.states[0];
@@ -159,7 +168,7 @@ function findRejectionPathConditions(
 /** Get a function name from a Node. */
 function getFunctionName(node: Node): string {
   const func = node.getFirstChildByKind(SyntaxKind.Identifier);
-  return func?.getText() ?? 'anonymous';
+  return func?.getText() ?? "anonymous";
 }
 
 /** Extract the condition from an if statement that contains a rejection statement. */

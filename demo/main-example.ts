@@ -18,7 +18,10 @@ const fetchPermissions = async (userId: number): Promise<string[]> => {
 
 // ── Helper chain: Helper → Logger ────────────────────────────────
 
-const logAndValidate = async (userId: number, action: string): Promise<boolean> => {
+const logAndValidate = async (
+  userId: number,
+  action: string,
+): Promise<boolean> => {
   const perms = await fetchPermissions(userId);
   return perms.includes("write");
 };
@@ -52,7 +55,7 @@ async function loadUserSafe(id: number): Promise<void> {
 // ── Unhandled: await without try/catch ──────────────────────────
 
 async function loadUserUnsafe(id: number): Promise<void> {
-  enrichUserData(1)
+  enrichUserData(1);
   await saveAuditLog(`viewed_user_${id}`);
 }
 
@@ -135,20 +138,19 @@ async function syncPermissions(userId: number): Promise<void> {
 
 async function main() {
   const service = new UserService();
-  
+
   await loadUserSafe(42);
 
   try {
     await loadUserUnsafe(-5);
   } catch (e) {
-      console.error("Failed:", e);
+    console.error("Failed:", e);
   }
 
   await loadUserUnsafe(-5);
   let y = 0;
 
-  if (y > 0)
-    await service.updateUser(2, "Alice");
+  if (y > 0) await service.updateUser(2, "Alice");
 
   await conditionalFetch(true);
   fireAndForget(99);

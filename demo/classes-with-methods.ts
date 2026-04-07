@@ -24,12 +24,12 @@ class CacheManager implements DataStore {
   }
 
   private async fetchRemote(key: string): Promise<any> {
-    if (!key) throw new Error('Invalid key');
-    return {data: 'cached_' + key};
+    if (!key) throw new Error("Invalid key");
+    return { data: "cached_" + key };
   }
 
   private async persistToRemote(key: string, value: any): Promise<void> {
-    if (value === null) throw new Error('Cannot persist null');
+    if (value === null) throw new Error("Cannot persist null");
   }
 
   static async create(initialData: Record<string, any>): Promise<CacheManager> {
@@ -42,8 +42,8 @@ class CacheManager implements DataStore {
 }
 
 async function main() {
-  const cache = await CacheManager.create({foo: 'bar'}); // UNHANDLED
-  const value = await cache.get('foo'); // UNHANDLED
+  const cache = await CacheManager.create({ foo: "bar" }); // UNHANDLED
+  const value = await cache.get("foo"); // UNHANDLED
 }
 
 main();

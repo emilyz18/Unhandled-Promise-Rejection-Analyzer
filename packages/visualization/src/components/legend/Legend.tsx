@@ -11,7 +11,8 @@ export function Legend({ theme }: { theme: Theme }) {
       label: "neutral",
       bg: t.nodeNeutralBg,
       border: t.nodeNeutralBorder,
-      description: "Promise handling doesn't apply at this call site —  go inside this function to fix promise issues",
+      description:
+        "Promise handling doesn't apply at this call site —  go inside this function to fix promise issues",
     },
     {
       label: "unhandled",

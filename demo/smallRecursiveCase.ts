@@ -8,7 +8,6 @@ async function fetchUser(id: number): Promise<{ id: number; name: string }> {
   return { id, name: "user_" + id };
 }
 
-
 async function loadUserSafe(id: number): Promise<void> {
   await fetchUser(id);
 }

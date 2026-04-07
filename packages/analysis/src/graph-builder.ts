@@ -55,11 +55,11 @@ export function createRootNode(
 
   // For baseFunctionName, use the qualified name for methods or the signature for top-level functions
   let baseFunctionName: string;
-  if (funcName.includes('.')) {
+  if (funcName.includes(".")) {
     // It's a method - extract params from signature and add to qualified name
     const signature = getFunctionSignature(func);
     if (signature) {
-      const methodName = signature.split('(')[0];
+      const methodName = signature.split("(")[0];
       const params = signature.substring(methodName.length); // e.g., "()" or "(id)"
       baseFunctionName = `${funcName}${params}`;
     } else {
@@ -122,7 +122,7 @@ export function expandFunction(
 
     const calleeName = call.getExpression().getText();
     const resolvedCalleeName = resolveMethodName(ctx.funcMap, calleeName);
-    
+
     if (!ctx.funcMap.has(resolvedCalleeName)) continue;
 
     const calleeFunc = ctx.funcMap.get(resolvedCalleeName)!;
@@ -161,14 +161,17 @@ export function expandFunction(
       promiseState = chain.hasErrorHandler ? "handled" : "unhandled";
     }
 
-    const callDisplayName = getDisplayNameWithQualifier(resolvedCalleeName, args);
+    const callDisplayName = getDisplayNameWithQualifier(
+      resolvedCalleeName,
+      args,
+    );
     const signature = getFunctionSignature(calleeFunc);
-    
+
     // For baseFunctionName, use the qualified name with parameters
     let baseFunctionName: string;
-    if (signature && resolvedCalleeName.includes('.')) {
+    if (signature && resolvedCalleeName.includes(".")) {
       // Method call: use qualified name with parameters from signature
-      const params = signature.substring(signature.indexOf('('));
+      const params = signature.substring(signature.indexOf("("));
       baseFunctionName = `${resolvedCalleeName}${params}`;
     } else if (signature) {
       // Top-level function: use signature as-is
@@ -213,20 +216,21 @@ export function expandFunction(
     if (isRecursiveCall) {
       // Build the baseFunctionName that would have been used for this call
       let calleeBaseFunctionName: string;
-      if (resolvedCalleeName.includes('.')) {
+      if (resolvedCalleeName.includes(".")) {
         // Method call: use qualified name with parameters
         const signature = getFunctionSignature(calleeFunc);
         if (signature) {
-          const params = signature.substring(signature.indexOf('('));
+          const params = signature.substring(signature.indexOf("("));
           calleeBaseFunctionName = `${resolvedCalleeName}${params}`;
         } else {
           calleeBaseFunctionName = `${resolvedCalleeName}()`;
         }
       } else {
         // Top-level function: use signature as-is
-        calleeBaseFunctionName = getFunctionSignature(calleeFunc) || resolvedCalleeName;
+        calleeBaseFunctionName =
+          getFunctionSignature(calleeFunc) || resolvedCalleeName;
       }
-      
+
       // Search backwards from call stack to find the closest ancestor node that matches this function
       let recursiveTargetId: string | null = null;
       for (let i = callStack.length - 1; i >= 0; i--) {
@@ -326,7 +330,7 @@ function nextId(ctx: GraphBuildContext): string {
 export function resolveMethodName( // get the class name for a method
   funcMap: Map<string, Node>,
   calleeName: string,
-): string | null {
+): string {
   // If it's already a qualified name (ClassName.methodName), use it directly
   if (funcMap.has(calleeName)) {
     return calleeName;
@@ -335,15 +339,15 @@ export function resolveMethodName( // get the class name for a method
   // Extract the method name from property access expressions like "service.run" or "obj.method"
   // We want the rightmost part after the last dot
   let methodName = calleeName;
-  if (calleeName.includes('.')) {
-    const parts = calleeName.split('.');
+  if (calleeName.includes(".")) {
+    const parts = calleeName.split(".");
     methodName = parts[parts.length - 1];
   }
 
   // Try to find a matching qualified method name (*.methodName)
   for (const [key] of funcMap) {
-    if (key.includes('.')) {
-      const parts = key.split('.');
+    if (key.includes(".")) {
+      const parts = key.split(".");
       const methodPart = parts[parts.length - 1];
       if (methodPart === methodName) {
         return key;
@@ -354,10 +358,13 @@ export function resolveMethodName( // get the class name for a method
   // Not found as qualified, return the full calleeName or just the method name
   // If it looks like property access, return just the method name
   // Otherwise return the full calleeName (might be a top-level function)
-  return calleeName.includes('.') ? methodName : calleeName;
+  return calleeName.includes(".") ? methodName : calleeName;
 }
 
-function getDisplayNameWithQualifier(qualifiedName: string, args: string): string {
+function getDisplayNameWithQualifier(
+  qualifiedName: string,
+  args: string,
+): string {
   if (args) {
     return `${qualifiedName}(${args})`;
   }
@@ -452,8 +459,14 @@ export function pruneNonRejectableNodes(
   function hasRejectionDescendant(nodeId: string): boolean {
     if (cache.has(nodeId)) return cache.get(nodeId)!;
     const node = nodeMap.get(nodeId);
-    if (!node) { cache.set(nodeId, false); return false; }
-    if (node.promiseState === "rejected") { cache.set(nodeId, true); return true; }
+    if (!node) {
+      cache.set(nodeId, false);
+      return false;
+    }
+    if (node.promiseState === "rejected") {
+      cache.set(nodeId, true);
+      return true;
+    }
 
     // Set sentinel before recursing to prevent infinite loops on cycles
     cache.set(nodeId, false);
@@ -502,7 +515,8 @@ function isInternallySafe(func: Node): boolean {
     let depth = 0;
 
     // Walk up to find try statement
-    while (current && depth < 20) { // arbitrary choice to prevent infinite loops
+    while (current && depth < 20) {
+      // arbitrary choice to prevent infinite loops
       if (Node.isTryStatement(current)) {
         foundTryBlock = true;
         break;
@@ -524,7 +538,7 @@ function isInternallySafe(func: Node): boolean {
  * Prune safe nodes from the graph, keeping only:
  * - Unsafe nodes (unhandled, rejected, unobserved)
  * - Neutral nodes that have unsafe descendants (showing chains of issues)
- * 
+ *
  * Removed nodes are:
  * - All handled nodes (protected by try/catch, problem is being managed)
  * - Neutral leaf nodes (no problems, nothing to report)
@@ -581,10 +595,17 @@ export function pruneSafeNodes(
   function hasUnsafeDescendant(nodeId: string): boolean {
     if (cache.has(nodeId)) return cache.get(nodeId)!;
     const node = nodeMap.get(nodeId);
-    if (!node) { cache.set(nodeId, false); return false; }
-    
+    if (!node) {
+      cache.set(nodeId, false);
+      return false;
+    }
+
     // Node itself is unsafe
-    if (node.promiseState === "unhandled" || node.promiseState === "rejected" || node.promiseState === "unobserved") {
+    if (
+      node.promiseState === "unhandled" ||
+      node.promiseState === "rejected" ||
+      node.promiseState === "unobserved"
+    ) {
       cache.set(nodeId, true);
       return true;
     }
@@ -624,7 +645,7 @@ export function pruneSafeNodes(
     // Remove calls to internally safe functions, even if they appear unhandled
     // (the function internally protects all its awaits)
     // BUT: Don't prune root nodes - they should always be shown
-    const baseFuncName = node.baseFunctionName.split('(')[0];
+    const baseFuncName = node.baseFunctionName.split("(")[0];
     if (internallySafeFunctions.has(baseFuncName)) {
       nodesToRemove.add(node.id);
       continue;
@@ -633,11 +654,13 @@ export function pruneSafeNodes(
 
   // Remove nodes and their dangling edges
   // Also remove any rejection nodes whose parent was removed (orphaned rejections)
-  const remainingNodeIds = new Set(nodes.map(n => n.id).filter(id => !nodesToRemove.has(id)));
+  const remainingNodeIds = new Set(
+    nodes.map((n) => n.id).filter((id) => !nodesToRemove.has(id)),
+  );
   const orphanedRejectionIds = new Set<string>();
-  
+
   // Find rejection nodes whose parent (sourceNodeId) is being removed
-  for (const rejectionNode of nodes.filter(n => n.isRejection)) {
+  for (const rejectionNode of nodes.filter((n) => n.isRejection)) {
     // Rejection node IDs are in format: outcome_${sourceNodeId}_line${line}
     const match = rejectionNode.id.match(/^outcome_(.+)_line\d+$/);
     if (match) {
@@ -647,15 +670,21 @@ export function pruneSafeNodes(
       }
     }
   }
-  
+
   // Combine pruned nodes with orphaned rejections
   const allNodesToRemove = new Set([...nodesToRemove, ...orphanedRejectionIds]);
-  
-  nodes.splice(0, nodes.length, ...nodes.filter((n) => !allNodesToRemove.has(n.id)));
+
+  nodes.splice(
+    0,
+    nodes.length,
+    ...nodes.filter((n) => !allNodesToRemove.has(n.id)),
+  );
   edges.splice(
     0,
     edges.length,
-    ...edges.filter((e) => !allNodesToRemove.has(e.source) && !allNodesToRemove.has(e.target)),
+    ...edges.filter(
+      (e) => !allNodesToRemove.has(e.source) && !allNodesToRemove.has(e.target),
+    ),
   );
 }
 

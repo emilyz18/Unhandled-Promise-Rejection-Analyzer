@@ -8,6 +8,8 @@ abstract class BaseService {
     let connection: DatabaseConnection | null = null;
     try {
       const result = await this.execute();
+      connection = await DatabaseConnection.open();
+      await connection.commit();
     } catch (e) {
       if (connection) {
         await connection.rollback();
@@ -15,21 +17,17 @@ abstract class BaseService {
       rethrowIfCritical(e);
     }
   }
-  connection = await DatabaseConnection.open();
-  await connection.commit();
-
-
 }
 
 class UserService extends BaseService {
   async execute() {
     const user = await this.getUserFromDB();
-    if (!user) throw new Error('User not found');
+    if (!user) throw new Error("User not found");
     return user;
   }
 
   private async getUserFromDB(): Promise<any> {
-    return {id: 1, name: 'Alice'};
+    return { id: 1, name: "Alice" };
   }
 }
 
@@ -63,7 +61,7 @@ async function simulateDelay(ms: number): Promise<void> {
 }
 
 function rethrowIfCritical(error: any): void {
-  if (error.code === 'CRITICAL') {
+  if (error.code === "CRITICAL") {
     throw error;
   }
 }

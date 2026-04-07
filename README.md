@@ -31,24 +31,28 @@ pnpm test       # Run all 96 tests
 **Please see [Demo](#demo) for more information on usage**
 
 ## Visualization
+
 The visualization renders the analysis output as an interactive directed graph. Nodes represent function calls with potential promise-handling issues, cases where a rejection may propagate uncaught. Safe function calls are automatically pruned from the graph. This includes calls where rejections are properly handled or where the called function never rejects. This keeps the graph focused on actual problems while avoiding noise from safe code paths. Edges point from caller to callee, and each node displays the function name, line number, and any path conditions leading to the issue.
 
 ### Node Types
 
 - **White**: neutral - Promise handling doesn't apply at this call site, go inside this function to fix promise issues. This is for the root node or synchronous functions that may create rejections that are uncaught deeper down the tree, but does not pose a direct problem at the call site.
-- **Orange**: unhandled promises - Promises that are awaited but lack error handling, a rejection *may* propagate uncaught.
+- **Orange**: unhandled promises - Promises that are awaited but lack error handling, a rejection _may_ propagate uncaught.
 - **Red**: unresolved promises - promises that are created, but never awaited or chained. This is the most severe.
 - **Purple**: rejection - functions that may throw or reject. These nodes are collapsible to reduce clutter; expand them to see the specific line and path conditions leading to the rejection.
 
 ### Demo
-Please see the [Demo folder](demo/) for a list of sample input code. 
+
+Please see the [Demo folder](demo/) for a list of sample input code.
 
 The [default example](demo/main-example.ts) demonstrates various promise-handling patterns, including async functions with rejections, error handling with try/catch, arrow functions, class methods, recursion, loops, and common edge cases like unobserved promises and conditional rejections.
 
 #### How to interpret the loaded example
+
 The graph only displays function calls with actual rejection-handling issues. Safe calls are pruned, even if they appear unsafe at first glance. This happens because the analyzer traverses upward through the call chain. If a called function properly handles all its promises internally, the call site is marked safe and won't appear in the graph.
 
 Some example:
+
 - **line 139**: `await loadUserSafe(42)` - This call appears unsafe (not wrapped in error handling), but since `loadUserSafe` internally handles all its promises with try/catch, the call is marked safe and pruned from the graph.
 
 - **line 142**: `await loadUserUnsafe(-5)` - Even though `loadUserUnsafe` doesn't handle promises internally, this specific call is wrapped in try/catch, so it's marked safe and pruned from the graph.
@@ -60,7 +64,6 @@ Some example:
 - **line 15**: `fetchPermissions` - This function never rejects, it always returns successfully with an array of permissions. Since there's no potential rejection, all calls to this function are marked safe and pruned from the graph.
 
 - **line 55**: `enrichUserData(1)` - An async function that's called but never awaited or chained, and it may reject unhandled. The unobserved promise displays as an **Unobserved** (red) node on the graph.
-
 
 ## Project Structure
 
@@ -97,6 +100,8 @@ tests/                  Test suite (96 tests across 10 files)
   promise-state.test.ts         Tests for promise state detection
   and 6 more...
 ```
+
 ## Changes Since Proposal
+
 - We added onto our supported features to also include recursion, and basic class methods and arrow functions.
 - For our call graph, we decided to only show users nodes about potential functions that lack promise rejection handling, rather than all of resolved, rejected, neither. This was also communicated during Checkin meeting.

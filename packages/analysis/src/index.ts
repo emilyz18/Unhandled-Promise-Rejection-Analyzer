@@ -24,7 +24,7 @@ export function analyzeSource(
   // Collect all function declarations by name
   const funcMap = new Map<string, Node>();
   const methodNames = new Set<string>();
-  
+
   // Collect class methods first as ClassName.methodName
   // Skip abstract methods since they have no actual implementation
   for (const classDecl of sourceFile.getClasses()) {
@@ -32,7 +32,7 @@ export function analyzeSource(
     for (const method of classDecl.getMethods()) {
       // Skip abstract methods - only collect concrete implementations
       if (method.isAbstract()) continue;
-      
+
       const methodName = method.getName();
       if (methodName && className) {
         const qualifiedName = `${className}.${methodName}`;
@@ -54,7 +54,7 @@ export function analyzeSource(
   for (const varDecl of sourceFile.getVariableDeclarations()) {
     const name = varDecl.getName();
     const initializer = varDecl.getInitializer();
-    
+
     // Check if the initializer is an arrow function
     if (name && initializer && Node.isArrowFunction(initializer)) {
       funcMap.set(name, initializer);
@@ -89,8 +89,8 @@ export function analyzeSource(
 
     const args = expr
       .getArguments()
-      .map(a => a.getText())
-      .join(', ');
+      .map((a) => a.getText())
+      .join(", ");
     const displayName = args ? `${resolvedName}(${args})` : `${resolvedName}()`;
     const callLine = expr.getStartLineNumber();
 
@@ -111,13 +111,13 @@ export function analyzeSource(
 
     const signature = getFunctionSignature(func);
     let displayName: string;
-    
+
     // Reconstruct qualified name for methods
     // name is like "BaseService.run", signature is like "run()"
-    if (name.includes('.')) {
+    if (name.includes(".")) {
       // It's a method - preserve the qualified class.method format
       if (signature) {
-        const methodName = signature.split('(')[0]; // Extract just the method name from signature
+        const methodName = signature.split("(")[0]; // Extract just the method name from signature
         const params = signature.substring(methodName.length); // Extract the parameters part
         displayName = `${name}${params}`; // Use qualified name with parameters
       } else {
@@ -127,7 +127,7 @@ export function analyzeSource(
       // It's a top-level function - use signature or name with empty params
       displayName = signature || `${name}()`;
     }
-    
+
     const callLine = func.getStartLineNumber();
 
     const rootId = createRootNode(
