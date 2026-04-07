@@ -98,12 +98,6 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
         rejectLine,
         executor,
       );
-      // Add conditions if any, or add a marker if unconditional
-      if (conditions.length > 0) {
-        rejectConditions.push(...conditions);
-      } else {
-        rejectConditions.push("unconditional");
-      }
     }
   }
 
