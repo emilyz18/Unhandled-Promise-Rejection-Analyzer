@@ -2,7 +2,9 @@
 
 Static analysis tool that detects unhandled promise rejections in TypeScript code and visualizes the results as an interactive call graph.
 
-It parses TypeScript files using [ts-morph](https://ts-morph.com), walks the AST to check whether each `await` is inside a `try/catch`, and outputs a graph of functions (nodes) and calls (edges) labeled as handled or unhandled. The visualization renders this graph in the browser with color-coded nodes.
+It parses TypeScript files using [ts-morph](https://ts-morph.com) to analyze how promise-returning function calls are handled in your code. The analyzer checks each function call to verify it's properly awaited, wrapped in error handling (`try/catch`, `.catch()`, or `.then()`, etc), or left unobserved. It generates a call graph highlighting functions with promise-handling issues: **unhandled**, **unobserved**, **neutral**, or **rejected** (see Visualization section for more details on these labels), while filtering out safe, properly-handled code. The result is rendered interactively in the browser with color-coded nodes. You can select any entry function to explore its complete call graph and identify where promise handling needs attention.
+
+![Promise Analyzer Demo](img/demo.jpg)
 
 ## Setup
 
@@ -19,12 +21,15 @@ pnpm install
 pnpm analyze    # Run analysis on the test fixture and print JSON output
 pnpm dev        # Start the visualization dev server at localhost:5173
 pnpm build      # Build all packages for production
-pnpm typecheck  # Type-check all packages
 ```
 
 `pnpm analyze` runs the analyzer against `packages/analysis/src/fixtures/example.ts` and prints a JSON result containing nodes (functions) and edges (calls) with their promise-handling status.
 
 `pnpm dev` opens a React app at `localhost:5173` that renders the call graph using [React Flow](https://reactflow.dev) with pan, zoom, and animated edges.
+
+
+// todo: information about how to interpret the call graph. using the "load example", explain how safe nodes are prunned, talk about the 4 labels, conditionals, line numbers, and expansion of rejection nodes
+
 
 ## Project Structure
 
