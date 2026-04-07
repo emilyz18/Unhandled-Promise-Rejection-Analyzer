@@ -27,7 +27,7 @@ function resolveCart(cartId: string) {
 function validateCart(cart: { userId: number; email: string; total: number }) {
   if (cart.total <= 0) throw new Error("Cart is empty");
   if (!cart.email.includes("@")) throw new Error("Missing email");
-  preauthorizedCharge(cart.userId); // normal
+  preauthorizedCharge(cart.userId);
   return cart;
 }
 
@@ -51,12 +51,12 @@ function preparePayment(cartId: string) {
 }
 
 async function submitPayment(cartId: string) {
-  return chargeCard(payment.userId, payment.total); // UNOBSERVED
+  return chargeCard(payment.userId, payment.total);
 }
 
 async function completeCheckout(cartId: string) {
-  const payment = await submitPayment(cartId); // UNHANDLED
-  sendReceipt(payment.email); // UNOBSERVED
+  const payment = await submitPayment(cartId);
+  sendReceipt(payment.email);
 }
 
 async function checkout(cartId: string) {
@@ -71,17 +71,17 @@ async function checkout(cartId: string) {
 // ── Preview ────────────────────────────────────────
 
 async function previewCart(cartId: string) {
-  return await resolveCart(cartId); // UNHANDLED
+  return await resolveCart(cartId);
 }
 
 function startCartPreview(cartId: string) {
-  previewCart(cartId); // UNOBSERVED
+  previewCart(cartId);
 }
 
 // ── Payment status ────────────────────────────────────────
 
 async function fetchPaymentStatus(userId: number) {
-  return chargeCard(userId, 50); // UNOBSERVED
+  return chargeCard(userId, 50);
 }
 
 function paymentStatus(userId: number) {
@@ -95,9 +95,9 @@ function paymentStatus(userId: number) {
 // ── main ──────────────────────────────────────────────────────
 
 async function main2() {
-  await checkout("cart_100"); // HANDLED
-  startCartPreview("cart_100"); // normal
-  paymentStatus(20); // normal
+  await checkout("cart_100");
+  startCartPreview("cart_100");
+  paymentStatus(20);
 }
 
 loadCartForCheckout(2);

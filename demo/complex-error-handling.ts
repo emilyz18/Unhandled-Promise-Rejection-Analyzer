@@ -7,23 +7,23 @@ abstract class BaseService {
   async run(): Promise<void> {
     let connection: DatabaseConnection | null = null;
     try {
-      const result = await this.execute(); // UNHANDLED
+      const result = await this.execute();
     } catch (e) {
       if (connection) {
-        await connection.rollback(); // UNHANDLED
+        await connection.rollback();
       }
-      rethrowIfCritical(e); // might throw
+      rethrowIfCritical(e);
     }
   }
-  connection = await DatabaseConnection.open(); // HANDLED
-  await connection.commit(); // UNHANDLED
+  connection = await DatabaseConnection.open();
+  await connection.commit();
 
 
 }
 
 class UserService extends BaseService {
   async execute() {
-    const user = await this.getUserFromDB(); // UNHANDLED
+    const user = await this.getUserFromDB();
     if (!user) throw new Error('User not found');
     return user;
   }
@@ -39,11 +39,11 @@ class DatabaseConnection {
   }
 
   async commit(): Promise<void> {
-    await simulateDelay(100); // UNOBSERVED
+    await simulateDelay(100);
   }
 
   async rollback(): Promise<void> {
-    await simulateDelay(50); // UNOBSERVED
+    await simulateDelay(50);
   }
 
   close(): void {

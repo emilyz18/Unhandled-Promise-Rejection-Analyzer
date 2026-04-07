@@ -35,18 +35,18 @@ async function authorizeAction(
   let requester;
 
   try {
-    requester = await fetchUser(requesterId); // HANDLED
+    requester = await fetchUser(requesterId);
   } catch {
     return false;
   }
 
-  const target = await fetchUser(targetId); // UNHANDLED
+  const target = await fetchUser(targetId); 
 
   if (requesterId === targetId) {
-    saveAuditLog("self-action"); // UNOBSERVED
+    saveAuditLog("self-action");
   }
 
-  const perms = await fetchPermissions(requester.id); // UNHANDLED
+  const perms = await fetchPermissions(requester.id); 
 
   return perms.includes(action);
 }
@@ -59,13 +59,11 @@ function notifyUser(userId: number, message: string): void {
     .then((u) => console.log(`Notifying ${u.name}: ${message}`))
     .catch((e) => console.error("Notify failed:", e));
 
-  // UNHANDLED
   let x = 1;
   if (x > 0) {
     fetchUser(userId).then((u) => saveAuditLog(`notified:${u.id}`));
   }
 
-  // UNOBSERVED
   fetchPermissions(userId);
 }
 
