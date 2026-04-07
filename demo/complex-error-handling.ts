@@ -8,14 +8,11 @@ abstract class BaseService {
     let connection: DatabaseConnection | null = null;
     try {
       const result = await this.execute();
-      connection = await DatabaseConnection.open();
-      await connection.commit();
     } catch (e) {
-      if (connection) {
-        await connection.rollback();
-      }
       rethrowIfCritical(e);
     }
+    connection = await DatabaseConnection.open();
+    await connection.commit();
   }
 }
 
