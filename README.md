@@ -1,4 +1,4 @@
-# Promise Analyzer
+# Unhandled Promise Rejection Analyzer
 
 Static analysis tool that detects unhandled promise rejections in TypeScript code and visualizes the results as an interactive call graph.
 
