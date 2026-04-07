@@ -8,7 +8,7 @@ It parses TypeScript files using [ts-morph](https://ts-morph.com) to analyze how
 
 ## Setup
 
-Requires **Node.js v18+** and **pnpm v9+**.
+Requires **Node.js v22.6+** and **pnpm v9+**.
 
 ```bash
 npm install -g pnpm   # if you don't have pnpm
@@ -84,8 +84,8 @@ packages/
       types.ts                  Type definitions for analysis
       fixtures/                 Sample TypeScript files for analysis during development
   visualization/
+    index.html            HTML entry point (Vite root)
     src/
-      index.html          HTML entry point
       main.tsx            React entry point
       App.tsx             React Flow graph visualization with color-coded nodes
       layoutGraph.ts      Graph layout algorithms
