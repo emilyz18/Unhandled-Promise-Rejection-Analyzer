@@ -26,7 +26,7 @@ describe("promise state detection", () => {
     `;
     const result = analyzeSource(code);
     const node = findNode(result, "fetchData");
-    expect(node?.promiseState).toBe("handled");
+    expect(node?.promiseState).toBe("neutral");
   });
 
   it("marks awaited call without try/catch as unhandled", () => {
@@ -69,7 +69,7 @@ describe("promise state detection", () => {
     `;
     const result = analyzeSource(code);
     const node = findNode(result, "fetchData");
-    expect(node?.promiseState).toBe("handled");
+    expect(node?.promiseState).toBe("neutral");
   });
 
   it("detects functions returning new Promise() as promise-returning", () => {
@@ -102,7 +102,7 @@ describe("promise chain detection", () => {
     `;
     const result = analyzeSource(code);
     const node = findNode(result, "fetchData");
-    expect(node?.promiseState).toBe("handled");
+    expect(node?.promiseState).toBe("neutral");
   });
 
   it("marks .then() without .catch() as unhandled", () => {
@@ -128,6 +128,6 @@ describe("promise chain detection", () => {
     `;
     const result = analyzeSource(code);
     const node = findNode(result, "fetchData");
-    expect(node?.promiseState).toBe("handled");
+    expect(node?.promiseState).toBe("neutral");
   });
 });

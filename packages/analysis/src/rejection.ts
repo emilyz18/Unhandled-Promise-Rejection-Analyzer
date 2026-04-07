@@ -83,6 +83,30 @@ export function detectRejectionInfo(func: Node): RejectionPath[] {
     }
   }
 
+  // Collect Promise.reject() direct calls (e.g., "return Promise.reject(...)")
+  const promiseRejectCalls = func
+    .getDescendantsOfKind(SyntaxKind.CallExpression)
+    .filter((call) => call.getExpression().getText() === "Promise.reject");
+
+  for (const rejectCall of promiseRejectCalls) {
+    if (!isInNestedFunction(rejectCall, func)) {
+      const rejectLine = rejectCall.getStartLineNumber();
+      if (!firstRejectLine) firstRejectLine = rejectLine;
+      const conditions = findRejectionPathConditions(
+        func,
+        rejectCall,
+        rejectLine,
+        executor,
+      );
+      // Add conditions if any, or add a marker if unconditional
+      if (conditions.length > 0) {
+        rejectConditions.push(...conditions);
+      } else {
+        rejectConditions.push("unconditional");
+      }
+    }
+  }
+
   // Push rejection nodes (both throw error and reject) after all conditions have been collected
 
   // Push single rejection node for all throws

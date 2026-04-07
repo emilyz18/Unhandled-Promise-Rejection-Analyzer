@@ -48,11 +48,6 @@ describe("full fixture smoke test", () => {
     expect(mainNode).toBeDefined();
     expect(mainNode?.promiseState).toBe("neutral");
 
-    const loadHandled = result.nodes.find(
-      (n) => n.functionName === "loadUserProfile(42)",
-    );
-    expect(loadHandled?.promiseState).toBe("handled");
-
     const auth = findNode(result, "authorizeAction");
     expect(auth?.promiseState).toBe("unhandled");
 

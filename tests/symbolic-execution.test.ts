@@ -1,9 +1,10 @@
 import {describe, it, expect} from 'vitest';
-import {Project} from 'ts-morph';
 import {symbolicExecution} from '../packages/analysis/src/symbolic-execution.ts';
 
 describe('symbolicExecution', () => {
   function createSourceFile(code: string) {
+    // Import ts-morph dynamically only at runtime
+    const { Project } = require('ts-morph');
     const project = new Project({useInMemoryFileSystem: true});
     return project.createSourceFile('temp.ts', code);
   }
@@ -19,6 +20,7 @@ describe('symbolicExecution', () => {
           return x + 1;
         }
       `;
+      const { Project } = require('ts-morph');
       const project = new Project({useInMemoryFileSystem: true});
       const sourceFile = project.createSourceFile('temp.ts', code);
       const func = sourceFile.getFunctions()[0];
